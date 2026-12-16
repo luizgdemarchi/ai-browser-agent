@@ -40387,13 +40387,73 @@ var wrapper_default = import_websocket.default;
 // src/shared/protocol.ts
 var ERROR_CODES = [
   "NOT_CONNECTED",
+  "PROTOCOL_MISMATCH",
+  "PROFILE_REQUIRED",
+  "PROFILE_AMBIGUOUS",
+  "PROFILE_NOT_FOUND",
   "EXTENSION_OFF",
   "DOMAIN_BLOCKED",
   "ELEMENT_NOT_FOUND",
+  "ELEMENT_DISABLED",
+  "ELEMENT_COVERED",
   "TAB_NOT_FOUND",
+  "TAB_NOT_OWNED",
+  "TAB_PAUSED",
+  "FOCUS_REQUIRED",
   "TIMEOUT",
   "UNSUPPORTED_PAGE"
 ];
+var BROWSER_TOOLS = [
+  "read_page",
+  "click",
+  "type",
+  "fill_form",
+  "navigate",
+  "list_tabs",
+  "switch_tab",
+  "new_tab",
+  "close_tab",
+  "resume_tab",
+  "screenshot"
+];
+var TOOL_NAMES = ["list_profiles", "select_profile", ...BROWSER_TOOLS];
+var PROTOCOL_VERSION = 2;
+var CLOSE_INCOMPATIBLE = 4406;
+var UPDATE_REQUIRED = "Incompatible protocol. Update both the Chrome extension and the MCP server.";
+function isProfileId(value) {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+}
+function profileIdentity(id) {
+  if (!isProfileId(id)) throw new TypeError("Expected a local profile UUID.");
+  return { id, code: id.slice(0, 8).toUpperCase() };
+}
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function isIdentifier(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+function isProfileIdentity(value) {
+  return isRecord(value) && isProfileId(value.id) && value.code === profileIdentity(value.id).code;
+}
+function isHelloMessage(value) {
+  if (!isRecord(value) || value.type !== "hello" || value.version !== PROTOCOL_VERSION || !isIdentifier(value.token)) {
+    return false;
+  }
+  return value.role === "extension" ? isProfileIdentity(value.profile) : value.role === "relay" && value.profile === void 0;
+}
+function isWelcomeMessage(value) {
+  return isRecord(value) && value.type === "welcome" && value.version === PROTOCOL_VERSION;
+}
+function isRequest(value) {
+  return isRecord(value) && value.type === "command" && isIdentifier(value.id) && isIdentifier(value.sessionId) && isRecord(value.args);
+}
+function isListProfilesMessage(value) {
+  return isRequest(value) && value.tool === "list_profiles" && Object.keys(value.args).length === 0;
+}
+function isCommandMessage(value) {
+  return isRequest(value) && isProfileId(value.profileId) && isIdentifier(value.selectionId) && typeof value.tool === "string" && BROWSER_TOOLS.includes(value.tool) && (value.args.tabId === void 0 || isIdentifier(value.args.tabId));
+}
 var CLOSE_UNAUTHORIZED = 4401;
 function formatError2(code, message) {
   return `[${code}] ${message}`;
@@ -40447,30 +40507,36 @@ function createBridge(options) {
   const log = options.log ?? ((m) => process.stderr.write(`[ai-browser] ${m}
 `));
   const extensionOrigin = `chrome-extension://${extensionId}`;
+  const sessionId = randomUUID();
+  let selection;
   let role = "idle";
   let closed = false;
   let http = null;
   let wss = null;
-  let extension2 = null;
-  const forwarded = /* @__PURE__ */ new Map();
+  const extensions = /* @__PURE__ */ new Map();
+  let legacyExtension = false;
   let upstream = null;
   let upstreamReady = false;
   let connecting = null;
   let tokenRefused = false;
+  let legacyOwner = false;
   let dialing = null;
   const pending = /* @__PURE__ */ new Map();
-  function failAllPending(error62) {
+  function failPending(error62, socket) {
     for (const [id, p] of pending) {
+      if (socket && p.socket !== socket && p.relay !== socket) continue;
       clearTimeout(p.timer);
       p.reject(error62);
       pending.delete(id);
     }
   }
-  function settle2(id, result) {
-    const p = pending.get(id);
-    if (!p) return;
+  function settle2(socket, msg) {
+    if (msg.type !== "result" || typeof msg.id !== "string" || typeof msg.ok !== "boolean") return;
+    const p = pending.get(msg.id);
+    if (!p || p.socket !== socket) return;
+    const result = msg;
     clearTimeout(p.timer);
-    pending.delete(id);
+    pending.delete(msg.id);
     if (result.ok) p.resolve(result.data);
     else p.reject(toError(result));
   }
@@ -40480,63 +40546,48 @@ function createBridge(options) {
     if (origin === extensionOrigin) return "extension";
     return null;
   }
-  function failCommandsOn(socket, error62) {
-    for (const [id, p] of pending) {
-      if (p.socket !== socket) continue;
-      clearTimeout(p.timer);
-      pending.delete(id);
-      p.reject(error62);
-    }
-    for (const [id, f] of forwarded) {
-      if (f.extension !== socket) continue;
-      clearTimeout(f.timer);
-      forwarded.delete(id);
-      sendResult(f.relay, f.relayId, error62);
-    }
+  function mismatch() {
+    return new ToolError("PROTOCOL_MISMATCH", UPDATE_REQUIRED);
   }
-  function dropExtension(socket, error62) {
-    if (extension2 === socket) extension2 = null;
-    failCommandsOn(socket, error62);
+  function profiles() {
+    if (!extensions.size && legacyExtension) throw mismatch();
+    return Array.from(extensions.keys(), profileIdentity);
+  }
+  function ambiguous() {
+    return new ToolError("PROFILE_AMBIGUOUS", "Several profiles share a code. Disconnect the duplicate before continuing.");
+  }
+  function destination(id) {
+    const socket = extensions.get(id);
+    if (!socket || socket.readyState !== wrapper_default.OPEN) {
+      throw new ToolError("PROFILE_NOT_FOUND", "The selected profile is disconnected. Reconnect it or explicitly select another.");
+    }
+    const { code } = profileIdentity(id);
+    if (profiles().some((p) => p.id !== id && p.code === code)) throw ambiguous();
+    return socket;
   }
   function sendResult(socket, id, outcome) {
     if (socket.readyState !== wrapper_default.OPEN) return;
     const message = outcome instanceof ToolError ? { type: "result", id, ok: false, error: { code: outcome.code, message: outcome.detail } } : { type: "result", id, ok: true, data: outcome.data };
     socket.send(JSON.stringify(message));
   }
-  function onExtensionMessage(msg) {
-    if (msg.type !== "result" || typeof msg.id !== "string") return;
-    const result = msg;
-    const f = forwarded.get(result.id);
-    if (f) {
-      clearTimeout(f.timer);
-      forwarded.delete(result.id);
-      if (f.relay.readyState === wrapper_default.OPEN) {
-        f.relay.send(JSON.stringify({ ...result, id: f.relayId }));
-      }
-      return;
-    }
-    settle2(result.id, result);
-  }
-  function onRelayMessage(relay, msg) {
+  async function onRelayMessage(relay, msg) {
     if (msg.type !== "command" || typeof msg.id !== "string") return;
-    const cmd = msg;
-    if (!extension2) {
-      sendResult(relay, cmd.id, notConnected());
-      return;
+    try {
+      if (isListProfilesMessage(msg)) return sendResult(relay, msg.id, { data: profiles() });
+      if (!isCommandMessage(msg)) throw mismatch();
+      const data = await request(destination(msg.profileId), { ...msg, id: randomUUID() }, relay);
+      sendResult(relay, msg.id, { data });
+    } catch (error62) {
+      sendResult(relay, msg.id, error62 instanceof ToolError ? error62 : notConnected());
     }
-    const id = randomUUID();
-    const timer = setTimeout(() => {
-      forwarded.delete(id);
-      sendResult(relay, cmd.id, timeoutError(cmd.tool));
-    }, commandTimeoutMs);
-    forwarded.set(id, { relay, relayId: cmd.id, timer, extension: extension2 });
-    extension2.send(JSON.stringify({ type: "command", id, tool: cmd.tool, args: cmd.args ?? {} }));
   }
   function onConnection(socket, req) {
     const expected = expectedRole(req);
     let authed = null;
+    let profileId;
     const helloTimer = setTimeout(() => socket.close(CLOSE_UNAUTHORIZED, "hello timeout"), helloTimeoutMs);
     socket.on("message", (raw) => {
+      if (socket.readyState !== wrapper_default.OPEN) return;
       if (!authed && rawLength(raw) > MAX_HELLO_BYTES) {
         clearTimeout(helloTimer);
         socket.close(CLOSE_UNAUTHORIZED, "unauthorized");
@@ -40550,40 +40601,43 @@ function createBridge(options) {
           socket.close(CLOSE_UNAUTHORIZED, "unauthorized");
           return;
         }
-        authed = expected;
-        socket.send(JSON.stringify({ type: "welcome" }));
-        if (authed === "extension") {
-          const previous = extension2;
-          extension2 = socket;
-          if (previous && previous !== socket) {
-            dropExtension(
-              previous,
-              new ToolError("NOT_CONNECTED", "Another browser connection replaced the one running this command. Try again.")
-            );
-            previous.close(1e3, "replaced");
+        if (msg.version !== PROTOCOL_VERSION) {
+          if (expected === "extension") legacyExtension = true;
+          socket.close(CLOSE_INCOMPATIBLE, UPDATE_REQUIRED);
+          return;
+        }
+        if (!isHelloMessage(msg)) {
+          socket.close(CLOSE_UNAUTHORIZED, "unauthorized");
+          return;
+        }
+        if (msg.role === "extension") {
+          const { id, code } = msg.profile;
+          if (extensions.has(id)) {
+            socket.close(1008, "Profile already connected.");
+            return;
           }
+          legacyExtension = false;
+          for (const [otherId, other] of extensions) {
+            if (profileIdentity(otherId).code === code) failPending(ambiguous(), other);
+          }
+          profileId = id;
+          extensions.set(id, socket);
           log("extension connected");
         }
+        authed = msg.role;
+        socket.send(JSON.stringify({ type: "welcome", version: PROTOCOL_VERSION }));
         return;
       }
-      if (authed === "extension") onExtensionMessage(msg);
-      else onRelayMessage(socket, msg);
+      if (authed === "extension") settle2(socket, msg);
+      else void onRelayMessage(socket, msg);
     });
     socket.on("close", () => {
       clearTimeout(helloTimer);
-      if (authed === "extension") {
-        const wasCurrent = extension2 === socket;
-        dropExtension(socket, new ToolError("NOT_CONNECTED", "The browser extension disconnected while running the command."));
-        if (wasCurrent) log("extension disconnected");
+      if (profileId && extensions.get(profileId) === socket) {
+        extensions.delete(profileId);
+        log("extension disconnected");
       }
-      if (authed === "relay") {
-        for (const [id, f] of forwarded) {
-          if (f.relay === socket) {
-            clearTimeout(f.timer);
-            forwarded.delete(id);
-          }
-        }
-      }
+      failPending(new ToolError("NOT_CONNECTED", "Connection lost. The action may already have occurred."), socket);
     });
     socket.on("error", () => {
     });
@@ -40638,12 +40692,18 @@ function createBridge(options) {
         if (dialing === ws) dialing = null;
         resolve(ok);
       };
-      ws.on("open", () => ws.send(JSON.stringify({ type: "hello", role: "relay", token })));
+      ws.on("open", () => ws.send(JSON.stringify({ type: "hello", role: "relay", version: PROTOCOL_VERSION, token })));
       ws.on("message", (raw) => {
         const msg = parse3(raw);
-        if (!msg) return;
+        if (!msg || ws.readyState !== wrapper_default.OPEN) return;
         if (msg.type === "welcome") {
+          if (!isWelcomeMessage(msg)) {
+            legacyOwner = true;
+            ws.close(CLOSE_INCOMPATIBLE, UPDATE_REQUIRED);
+            return;
+          }
           tokenRefused = false;
+          legacyOwner = false;
           upstream = ws;
           upstreamReady = true;
           role = "relay";
@@ -40651,9 +40711,10 @@ function createBridge(options) {
           finish(true);
           return;
         }
-        if (msg.type === "result" && typeof msg.id === "string") settle2(msg.id, msg);
+        if (upstream === ws) settle2(ws, msg);
       });
       ws.on("close", (code) => {
+        if (code === CLOSE_INCOMPATIBLE) legacyOwner = true;
         if (code === CLOSE_UNAUTHORIZED) {
           if (!tokenRefused) log("the server on this port refused our token (different AI_BROWSER_HOME?)");
           tokenRefused = true;
@@ -40662,7 +40723,7 @@ function createBridge(options) {
           upstream = null;
           upstreamReady = false;
           role = "idle";
-          failAllPending(new ToolError("NOT_CONNECTED", "Lost the connection to the server that owns the browser link. Try again."));
+          failPending(new ToolError("NOT_CONNECTED", "Lost the server connection. The action may already have occurred."), ws);
           if (!closed) void ensureConnected();
         }
         finish(false);
@@ -40676,9 +40737,14 @@ function createBridge(options) {
     if (connecting) return connecting;
     connecting = (async () => {
       while (!closed) {
-        if (await tryOwn()) break;
+        if (await tryOwn()) {
+          legacyOwner = false;
+          tokenRefused = false;
+          break;
+        }
+        if (closed) break;
         if (await connectRelay()) break;
-        await new Promise((r) => setTimeout(r, tokenRefused ? REFUSED_RETRY_MS : RELAY_RETRY_MS));
+        if (!closed) await new Promise((r) => setTimeout(r, tokenRefused || legacyOwner ? REFUSED_RETRY_MS : RELAY_RETRY_MS));
       }
     })().finally(() => {
       connecting = null;
@@ -40703,6 +40769,7 @@ function createBridge(options) {
     let watcher;
     const deadline = new Promise((_, reject) => {
       timer = setTimeout(() => {
+        if (legacyOwner) return reject(mismatch());
         reject(
           tokenRefused ? refusedError() : new ToolError(
             "NOT_CONNECTED",
@@ -40711,6 +40778,7 @@ function createBridge(options) {
         );
       }, ms);
       watcher = setInterval(() => {
+        if (legacyOwner) reject(mismatch());
         if (tokenRefused) reject(refusedError());
       }, 100);
     });
@@ -40721,29 +40789,75 @@ function createBridge(options) {
       clearInterval(watcher);
     }
   }
-  async function send(tool, args) {
-    await connectedWithin(commandTimeoutMs);
-    const target = role === "owner" ? extension2 : upstreamReady ? upstream : null;
-    if (!target) throw notConnected();
-    const id = randomUUID();
+  function request(target, command, relay) {
+    if (target.readyState !== wrapper_default.OPEN) throw notConnected();
+    const { id, tool } = command;
+    const message = JSON.stringify(command);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(timeoutError(tool));
       }, commandTimeoutMs + (role === "relay" ? 1e3 : 0));
-      pending.set(id, { resolve, reject, timer, socket: target });
-      target.send(JSON.stringify({ type: "command", id, tool, args }));
+      pending.set(id, { resolve, reject, timer, socket: target, relay });
+      target.send(message);
     });
+  }
+  async function listProfiles() {
+    await connectedWithin(commandTimeoutMs);
+    if (role === "owner") return profiles();
+    if (!upstream) throw notConnected();
+    const result = await request(upstream, { type: "command", id: randomUUID(), sessionId, tool: "list_profiles", args: {} });
+    if (!Array.isArray(result) || !result.every(isProfileIdentity)) throw mismatch();
+    return result;
+  }
+  async function sendTo(selection2, tool, args) {
+    const { profileId, selectionId } = selection2;
+    const command = { type: "command", id: randomUUID(), sessionId, profileId, selectionId, tool, args };
+    if (!isCommandMessage(command)) throw mismatch();
+    await connectedWithin(commandTimeoutMs);
+    const target = role === "owner" ? destination(profileId) : upstream;
+    if (!target) throw notConnected();
+    return request(target, command);
+  }
+  let selecting = Promise.resolve();
+  async function choose(code) {
+    if (code === void 0 && selection) return selection;
+    const available = await listProfiles();
+    const matches = code === void 0 ? available : available.filter((profile) => profile.code === code);
+    if (!matches.length) {
+      if (code === void 0) throw notConnected();
+      throw new ToolError("PROFILE_NOT_FOUND", "No connected profile matches this code. Call list_profiles.");
+    }
+    if (matches.length > 1) {
+      if (code !== void 0 || new Set(matches.map((p) => p.code)).size === 1) throw ambiguous();
+      throw new ToolError("PROFILE_REQUIRED", "Call list_profiles and ask which code to use with select_profile.");
+    }
+    const profileId = matches[0].id;
+    if (selection?.profileId !== profileId) selection = { profileId, selectionId: randomUUID() };
+    return selection;
+  }
+  async function send(tool, args) {
+    if (tool === "list_profiles") return (await listProfiles()).map(({ code: code2 }) => ({ code: code2 }));
+    const code = tool === "select_profile" ? String(args.code ?? "").trim().toUpperCase() : void 0;
+    const destination2 = selecting.then(() => choose(code));
+    selecting = destination2.then(() => {
+    }, () => {
+    });
+    const pinned = await destination2;
+    if (tool === "select_profile") return { code: profileIdentity(pinned.profileId).code };
+    return sendTo(pinned, tool, args);
   }
   return {
     get role() {
       return role;
     },
     start: ensureConnected,
+    listProfiles,
+    sendTo,
     send,
     async close() {
       closed = true;
-      failAllPending(new ToolError("NOT_CONNECTED", "The MCP server is shutting down."));
+      failPending(new ToolError("NOT_CONNECTED", "The MCP server is shutting down."));
       dialing?.terminate();
       dialing = null;
       upstream?.close();
@@ -40756,7 +40870,7 @@ function createBridge(options) {
       if (http) await new Promise((r) => http.close(() => r()));
       wss = null;
       http = null;
-      extension2 = null;
+      extensions.clear();
       role = "idle";
     }
   };
@@ -40789,9 +40903,18 @@ function loadConfig() {
 }
 
 // src/server/tools.ts
-var tabId = external_exports.number().int().optional().describe("Tab id from list_tabs. Defaults to the active tab.");
+var handle = external_exports.string().trim().min(1).describe("Opaque tab ID from list_tabs in this session and profile.");
+var tabId = handle.optional().describe("Defaults to the session's target in the selected profile.");
 var index = external_exports.number().int().min(1).describe("Element number from the last read_page of this tab.");
 var DEFINITIONS = {
+  list_profiles: {
+    description: "List connected Chrome profile codes shown in the extension popup. Ask the user if the choice is unclear.",
+    schema: {}
+  },
+  select_profile: {
+    description: "Select a Chrome profile for this session by popup code. After switching, call read_page before using element numbers.",
+    schema: { code: external_exports.string().trim().regex(/^[a-f0-9]{8}$/i) }
+  },
   read_page: {
     description: "Read the current page: URL, title, visible text and a numbered list of the visible interactive elements. The numbers are valid until the next read_page or navigation of that tab.",
     schema: { tabId }
@@ -40826,24 +40949,28 @@ var DEFINITIONS = {
     }
   },
   list_tabs: {
-    description: "List all open tabs with id, title, URL, whether it is active and its window id.",
+    description: "List only tabs created by this session in the selected profile.",
     schema: {}
   },
   switch_tab: {
-    description: "Activate a tab and focus its window.",
-    schema: { tabId: external_exports.number().int() }
+    description: "Set the session target without activating the tab or window.",
+    schema: { tabId: handle }
   },
   new_tab: {
-    description: "Open a new active tab, optionally at an http(s) URL, and wait for it to load.",
+    description: "Open a background tab, optionally at an http(s) URL, and wait for it to load.",
     schema: { url: external_exports.string().optional() }
   },
   close_tab: {
     description: "Close a tab.",
-    schema: { tabId: external_exports.number().int() }
+    schema: { tabId: handle }
+  },
+  resume_tab: {
+    description: "Resume a paused session tab only at the user's explicit request and after they leave the tab.",
+    schema: { tabId: handle }
   },
   screenshot: {
-    description: "Take a PNG screenshot of the visible area of the tab. A background tab is activated first (hidden tabs are not painted).",
-    schema: { tabId }
+    description: "Capture a background tab. On FOCUS_REQUIRED, explain which tab would be activated for capture. Explain it will stay visible and paused. Only pass the one-use focusToken after explicit consent in conversation. Stop if declined.",
+    schema: { tabId: handle, focusToken: external_exports.string().min(1).optional() }
   }
 };
 function errorResult(text) {
@@ -40863,7 +40990,9 @@ function createHandlers(send) {
           const data = await send(tool, args);
           if (tool === "screenshot") {
             const shot = data;
-            return { content: [{ type: "image", data: shot.data, mimeType: shot.mimeType ?? "image/png" }] };
+            const content = [{ type: "image", data: shot.data, mimeType: shot.mimeType ?? "image/png" }];
+            if (shot.activated) content.push({ type: "text", text: "Tab activated for this screenshot and left paused." });
+            return { content };
           }
           return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
         } catch (error62) {

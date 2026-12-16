@@ -93,6 +93,30 @@ O ID da extensão é sempre `cjnpnhbdjkkhlkncmmknhdgcgkocdfea`, em qualquer máq
 
 Se você pedir algo no navegador antes de parear, a skill `browser` conduz esses passos.
 
+## Usar dois perfis do Chrome
+
+Instale e pareie a extensão em cada perfil com o mesmo servidor. Atualize juntos o
+servidor, a skill e as extensões dos dois perfis para o protocolo v2. Reinicie o cliente.
+Cada nova sessão escolhe seu perfil e cria suas próprias abas.
+
+Confira o código no popup do perfil desejado. Se houver apenas um perfil conectado,
+a IA pode selecioná-lo no início. Se houver vários e a escolha estiver em aberto,
+ela mostra os códigos e espera sua resposta. Exemplo de pedido com código fictício,
+“Use o perfil a1b2c3d4 e abra https://example.org”. A escolha vale até você pedir
+uma troca. Um perfil desligado pode continuar listado e recusar comandos.
+
+A IA trabalha em segundo plano nas abas que criou nessa sessão e nesse perfil.
+As abas do perfil compartilham o login dos sites. Se você abrir uma aba da IA,
+ela pausa o trabalho nessa aba, inclusive o fechamento. Uma ação já enviada pode
+ter ocorrido. Para continuar, saia da aba e peça “retomar”. Só sair não basta.
+
+Se a captura exigir foco, a IA identifica o perfil e a aba e pede autorização na
+conversa. Sem resposta ou em caso de recusa, a tentativa termina sem mudar o foco.
+Sua autorização vale para uma única captura. A aba fica visível e pausada, sem
+restauração automática do foco. Se você a abrir antes, a autorização perde a validade.
+Sites podem abrir janelas ou suspender conteúdo oculto. Se o site mudar o foco
+inesperadamente, a IA deve parar e avisar.
+
 ## Outros agentes
 
 Agentes compatíveis com o formato [Agent Skills](https://agentskills.io) podem instalar só a
@@ -117,33 +141,49 @@ env = { AI_BROWSER_PORT = "9876" }
 
 | Ferramenta | O que faz |
 |---|---|
-| `read_page` | URL, título, texto visível e lista numerada dos elementos interativos |
+| `list_profiles` | lista os códigos dos perfis conectados |
+| `select_profile` | escolhe o perfil da sessão pelo campo `code` |
+| `read_page` | URL, título, texto visível e lista numerada dos elementos interativos, com contexto próximo quando disponível |
 | `click` | clica no elemento pelo número |
 | `type` | digita num campo (`clear` padrão `true`, `submit` aperta Enter) |
 | `fill_form` | preenche vários campos de uma vez (texto, select, checkbox, radio) |
 | `navigate` | abre URL http(s) ou `back` / `forward` / `reload`, espera carregar (até 30 s) |
-| `list_tabs` | lista as abas (id, título, URL, ativa, janela) |
-| `switch_tab` | ativa uma aba |
-| `new_tab` | abre aba nova, opcionalmente numa URL |
-| `close_tab` | fecha uma aba |
-| `screenshot` | PNG da área visível da aba |
+| `list_tabs` | lista só as abas da sessão no perfil escolhido |
+| `switch_tab` | troca o alvo sem ativar a aba ou a janela |
+| `new_tab` | abre uma aba inativa, opcionalmente numa URL |
+| `close_tab` | fecha uma aba própria sem pausa |
+| `resume_tab` | retoma a aba inativa a pedido explícito |
+| `screenshot` | captura só o alvo em PNG, inicialmente sem `focusToken` |
 
-Sem `tabId`, as ferramentas usam a aba ativa da janela em foco. Os números de `read_page`
-valem até a próxima leitura ou navegação daquela aba. `navigate` e `new_tab` aceitam só
-`http`, `https` e `about:blank`; URLs sem esquema (`google.com`) ganham `https://`. O
-`screenshot` de uma aba em segundo plano ativa essa aba antes de capturar,
-porque aba oculta não é desenhada.
+Use o `tabId` textual devolvido pela ferramenta, sem convertê-lo em número.
+Onde for opcional, omiti-lo usa o alvo da sessão. Sem aba própria, `navigate` com
+URL cria uma aba inativa. Os números de `read_page` valem até a próxima leitura
+ou navegação naquela aba. Ao trocar de perfil, descarte as referências anteriores,
+liste as abas e leia a página novamente.
+
+Após uma queda, confira o código original e o vínculo da aba em `list_tabs`.
+Se o vínculo se perdeu, abra uma nova aba. Nunca redirecione para outro perfil
+nem repita uma ação pendente. Confira o resultado antes de prosseguir.
 
 ## Códigos de erro
 
 | Código | Significado | O que fazer |
 |---|---|---|
-| `[NOT_CONNECTED]` | extensão não conectada | abra o Chrome, confira o pareamento |
+| `[NOT_CONNECTED]` | conexão perdida | confira o pareamento e reconecte o mesmo perfil |
+| `[PROTOCOL_MISMATCH]` | versões incompatíveis | atualize todos os componentes juntos |
+| `[PROFILE_REQUIRED]` | falta selecionar o perfil | confira os códigos no popup |
+| `[PROFILE_AMBIGUOUS]` | código duplicado | pare até identificar um perfil único |
+| `[PROFILE_NOT_FOUND]` | perfil indisponível | confira a conexão do perfil escolhido |
 | `[EXTENSION_OFF]` | extensão desligada | ligue no popup |
 | `[DOMAIN_BLOCKED]` | site na lista de bloqueio | a IA não deve usar esse site |
 | `[ELEMENT_NOT_FOUND]` | número de elemento velho | chame `read_page` de novo |
+| `[ELEMENT_DISABLED]` | controle desabilitado | confira na página o que é necessário para habilitá-lo |
+| `[ELEMENT_COVERED]` | centro do controle coberto ou fora da área visível | resolva a obstrução quando apropriado e leia a página novamente antes de tentar |
 | `[TAB_NOT_FOUND]` | aba não existe | chame `list_tabs` |
-| `[TIMEOUT]` | passou do tempo limite | tente de novo |
+| `[TAB_NOT_OWNED]` | aba sem vínculo com a sessão | crie uma aba própria |
+| `[TAB_PAUSED]` | você abriu a aba | saia dela e peça para retomar |
+| `[FOCUS_REQUIRED]` | captura exige foco | autorize uma vez ou recuse |
+| `[TIMEOUT]` | passou do tempo limite | confira o resultado sem repetir a ação |
 | `[UNSUPPORTED_PAGE]` | página onde o Chrome não deixa extensões agirem | use outra página |
 
 ## Solução de problemas

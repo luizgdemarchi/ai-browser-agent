@@ -1,6 +1,8 @@
 // Extension state shared by the service worker, popup and options page.
 
+import { isProfileIdentity, profileIdentity, type ProfileIdentity } from "../shared/protocol.js";
 import { iconState, type IconState } from "./icon-state.js";
+import type { OwnedTab } from "./ownership.js";
 
 export const DEFAULT_PORT = 8765;
 
@@ -19,13 +21,33 @@ export interface LastAction {
 
 export interface SessionState {
   connected: boolean;
+  connectionLost: boolean;
+  incompatible: boolean;
+  pausedCount: number;
   /** Set when the server closed the connection for a bad token. */
   authFailed: boolean;
   lastAction: LastAction | null;
 }
 
 const DEFAULT_SETTINGS: Settings = { enabled: false, token: "", port: DEFAULT_PORT, blocklist: [] };
-const DEFAULT_SESSION: SessionState = { connected: false, authFailed: false, lastAction: null };
+const DEFAULT_SESSION: SessionState = {
+  connected: false, connectionLost: false, incompatible: false, authFailed: false,
+  pausedCount: 0, lastAction: null,
+};
+
+export async function getProfile(): Promise<ProfileIdentity | undefined> {
+  const { profile } = await chrome.storage.local.get("profile");
+  return isProfileIdentity(profile) ? profileIdentity(profile.id) : undefined;
+}
+
+/** Called once by the worker. Other extension pages only read the identity. */
+export async function initializeProfile(): Promise<ProfileIdentity> {
+  const stored = await getProfile();
+  if (stored) return stored;
+  const profile = profileIdentity(crypto.randomUUID());
+  await chrome.storage.local.set({ profile });
+  return profile;
+}
 
 export async function getSettings(): Promise<Settings> {
   const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
@@ -41,7 +63,7 @@ export async function getSession(): Promise<SessionState> {
   return { ...DEFAULT_SESSION, ...stored } as SessionState;
 }
 
-export async function setSession(patch: Partial<SessionState>): Promise<void> {
+export async function setSession(patch: Partial<SessionState> & { ownership?: OwnedTab[] }): Promise<void> {
   await chrome.storage.session.set(patch);
 }
 

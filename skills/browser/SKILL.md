@@ -20,6 +20,34 @@ Do not use the browser for things you can do without it (general knowledge, code
 repository, public documentation you can fetch in other ways), and never to work around a
 restriction the user set.
 
+## Choose a profile and tab before acting
+
+Call `list_profiles`. At session start you may select the sole connected profile if it
+fits the request. With multiple profiles and no clear choice, show the codes, ask which
+popup code to use and **wait**, even if rushed. Never guess or inspect tabs to decide.
+Call `select_profile({code})` with the exact chosen code. Keep that choice until the
+user requests a change. After switching, discard tab and element references and read anew.
+
+Use only tabs created by this session in that profile. Start with `list_tabs`. If empty,
+use `new_tab` or navigate to the requested URL in a new inactive tab. Ask for the URL
+if needed. Never use a personal tab, even by explicit ID. Pass the opaque string
+`tabId` unchanged. Where optional, it defaults to the session target. Tabs in one profile
+share site logins. Sites may open windows or suspend background work. Stop and report
+unexpected focus changes.
+
+## Pause and focus
+
+- **TAB_PAUSED — stop.** Tell the user which profile and tab paused. An action already
+  dispatched may have happened. Ask them to leave the tab and explicitly request resumption.
+  Leaving alone never authorizes resumption. Until both conditions hold, do nothing on that
+  tab, including closing it. Then call `resume_tab({tabId})` and check the page.
+- Start with `screenshot({tabId})`. On **FOCUS_REQUIRED**, a token grants no consent.
+  Name the profile and tab, explain it will stay visible and paused, and ask whether you
+  may bring it forward for this one capture. **Wait for a new explicit yes.** A screenshot
+  request alone is insufficient. On refusal or silence, stop. Only after approval call
+  `screenshot({tabId, focusToken})` once for that same target. If the user opens it first,
+  discard approval and pause. Never restore focus automatically or capture another tab.
+
 ## Workflow
 
 1. Call `read_page` before acting on a page. It returns the URL, the title, the visible
@@ -30,9 +58,7 @@ restriction the user set.
    submit, `navigate`), and check that the result is what you expected before going on.
 4. Use `screenshot` only when the text is not enough (layout, images, charts, a visual bug).
    It costs far more context than `read_page`.
-5. Work in the tab the user is on unless the task needs another one. Use `list_tabs` to see
-   the tabs, `switch_tab` to go to one, `new_tab` to open one and `close_tab` to close tabs
-   you opened.
+5. Use `switch_tab` to change the session target without changing Chrome focus.
 6. `navigate` opens a URL (http or https only) or goes `back`, `forward` or `reload`.
 
 If a result lists `dialogs`, the page opened a JavaScript dialog during your action: alerts
@@ -43,16 +69,19 @@ dialog matters, and ask before trying a different way.
 
 | Tool | Use |
 |---|---|
-| `read_page` | Read the page and get element numbers. Always first. |
+| `list_profiles` | List connected popup codes. |
+| `select_profile` | Choose a code for this session. |
+| `read_page` | Read the target and get element numbers before acting. |
 | `click` | Click an element by number. |
 | `type` | Type into one field (`clear` replaces the content, `submit` presses Enter). |
 | `fill_form` | Fill several fields at once: text, selects (option text or value), checkboxes and radios (`true`/`false`). |
 | `navigate` | Open an http(s) URL, or go back, forward or reload. |
-| `list_tabs` | List the open tabs. |
-| `switch_tab` | Activate a tab. |
-| `new_tab` | Open a new tab, optionally at a URL. |
-| `close_tab` | Close a tab. |
-| `screenshot` | PNG of the visible area. A background tab is brought to the front first. |
+| `list_tabs` | List this session's tabs in the chosen profile. |
+| `switch_tab` | Set the background target. |
+| `new_tab` | Open an inactive tab, optionally at a URL. |
+| `close_tab` | Close an owned, unpaused tab. |
+| `resume_tab` | Resume only on request after the user leaves. |
+| `screenshot` | Capture the target only. Follow the focus rules above. |
 
 ## Error codes
 
@@ -60,11 +89,20 @@ Every error starts with a code in brackets. What to do:
 
 | Code | Meaning | What you do |
 |---|---|---|
-| `NOT_CONNECTED` | The browser link is down. | Read the error message: if it says "Try again", retry once. If it mentions the token, `AI_BROWSER_HOME` or the port, tell the user exactly that. Otherwise ask whether Chrome is open and the extension is installed and switched on; only if it is not installed, follow **First-time setup**. Never retry in a loop. |
+| `NOT_CONNECTED` | The browser link is down. | Read the error message. On "Try again", retry only a connection check once. Check Chrome, pairing, token location, `AI_BROWSER_HOME` and port as indicated. Use setup only if missing. Reconnect to the same profile and verify ownership via `list_tabs`. Never replay a pending action or fall back to another profile. |
+| `PROTOCOL_MISMATCH` | Incompatible protocol. | Update server, skill and extensions in all profiles together to protocol v2 and restart the client. |
+| `PROFILE_REQUIRED` | No selection. | With multiple profiles and no clear choice, ask which popup code to use and wait. |
+| `PROFILE_AMBIGUOUS` | Duplicate code. | Stop until the user can identify a unique connected profile. |
+| `PROFILE_NOT_FOUND` | Destination unavailable. | Stop and check the original code and connection. Never substitute another profile. |
 | `EXTENSION_OFF` | The user switched the extension off. | Ask the user to turn it on in the extension popup. Do not retry until they say so. |
 | `DOMAIN_BLOCKED` | The site is on the user's blocklist. | Stop using that site. Tell the user, and never try another URL, subdomain or trick to reach it. |
 | `ELEMENT_NOT_FOUND` | The element number is stale, or the element or option does not fit. | Read the message: if it lists the options of a select, use one of them; otherwise call `read_page` again and use the new numbers. |
-| `TAB_NOT_FOUND` | The tab no longer exists. | Call `list_tabs` and pick a tab that exists. |
+| `ELEMENT_DISABLED` | The control is disabled. | Read the page and determine what enables it; do not force the click. |
+| `ELEMENT_COVERED` | The click point is covered or outside the visible viewport. | Read the page again, resolve any obstruction if appropriate, then retry with a fresh index. |
+| `TAB_NOT_FOUND` | Missing target. | Check `list_tabs`. Start a new tab if the binding is lost. |
+| `TAB_NOT_OWNED` | No verified session binding. | Use a new tab. Never adopt an existing personal tab. |
+| `TAB_PAUSED` | User opened the tab. | Wait for an explicit request to resume and verify the tab is inactive before calling `resume_tab`. |
+| `FOCUS_REQUIRED` | Capture needs activation. | Ask and wait for explicit consent before passing `focusToken` once. See Pause and focus. |
 | `TIMEOUT` | The page or the browser did not answer in time; the action may still have happened. | Call `read_page` to see the current state. Never retry a submit, send, purchase or delete after a timeout: check the page and ask the user. Other actions may be retried once. |
 | `UNSUPPORTED_PAGE` | Chrome does not let extensions act there (browser pages, the Chrome Web Store), or the URL is not http(s). | Use a normal web page instead, or ask the user to do that step. |
 
@@ -101,4 +139,4 @@ for them:
 4. Open the extension popup and switch it on. The icon shows `ON` when it is connected.
 
 Never read, open, print or show the token file yourself: tell the user where it is and let
-them copy it. Once the user says it is done, call `list_tabs` to check the connection.
+them copy it. Once the user says it is done, call `list_profiles` to check the connection.

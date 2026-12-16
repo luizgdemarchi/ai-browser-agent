@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ERROR_CODES, TOOL_NAMES } from "../../src/shared/protocol.js";
 
 const skill = readFileSync("skills/browser/SKILL.md", "utf8");
+const readme = readFileSync("README.md", "utf8");
 
 /** The row of the error-code table for one code. */
 function errorRow(code: string): string {
@@ -10,6 +11,26 @@ function errorRow(code: string): string {
 }
 
 describe("skills/browser/SKILL.md", () => {
+  it("documents the v2 tools and errors in the user guide", () => {
+    for (const tool of TOOL_NAMES) expect(readme).toContain(`\`${tool}\``);
+    for (const code of ERROR_CODES) expect(readme).toContain(`[${code}]`);
+    expect(readme).not.toContain("usam a aba ativa da janela em foco");
+  });
+
+  it("asks before selecting among profiles and limits work to session tabs", () => {
+    expect(errorRow("PROFILE_REQUIRED")).toMatch(/ask.*code/i);
+    expect(skill).toMatch(/only tabs created by this session/i);
+    expect(skill).not.toMatch(/work in the tab the user is on|activate a tab/i);
+    expect(errorRow("NOT_CONNECTED")).toMatch(/never replay/i);
+  });
+
+  it("requires a request to resume and separate consent for each capture", () => {
+    expect(errorRow("TAB_PAUSED")).toMatch(/explicit request.*inactive/i);
+    expect(errorRow("FOCUS_REQUIRED")).toMatch(/explicit consent.*focusToken/i);
+    expect(skill).toMatch(/refusal or silence.*stop/i);
+    expect(skill).not.toContain("brought to the front first");
+  });
+
   it("has Agent Skills frontmatter with name and description", () => {
     const front = skill.match(/^---\n([\s\S]*?)\n---\n/);
     expect(front, "missing frontmatter").not.toBeNull();

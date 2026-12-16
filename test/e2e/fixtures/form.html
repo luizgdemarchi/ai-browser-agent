@@ -6,6 +6,7 @@
   </head>
   <body>
     <h1>Cadastro</h1>
+    <p id="account"></p>
     <form id="f">
       <p><label for="nome">Nome</label> <input id="nome" name="nome" /></p>
       <p><label for="email">Email</label> <input id="email" name="email" /></p>
@@ -26,9 +27,15 @@
       </button>
     </p>
     <p id="del-out"></p>
+    <div style="position:relative; width:200px; height:40px">
+      <button id="covered" onclick="this.dataset.clicked='yes'">Coberto</button>
+      <div style="position:absolute; inset:0; background:#aaa"></div>
+    </div>
+    <button id="free" onclick="this.dataset.clicked='yes'">Livre</button>
     <script>
       // Records whether every user-input event was real browser input. <select> changes are
       // set by script on purpose (see README), so they are not counted.
+      document.getElementById("account").textContent = document.cookie;
       window.__trust = [];
       for (const type of ["input", "click", "keydown"]) {
         document.addEventListener(

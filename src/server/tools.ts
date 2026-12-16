@@ -5,10 +5,19 @@ import { formatError, ToolError, type ToolName } from "../shared/protocol.js";
 
 export type Send = (tool: ToolName, args: Record<string, unknown>) => Promise<unknown>;
 
-const tabId = z.number().int().optional().describe("Tab id from list_tabs. Defaults to the active tab.");
+const handle = z.string().trim().min(1).describe("Opaque tab ID from list_tabs in this session and profile.");
+const tabId = handle.optional().describe("Defaults to the session's target in the selected profile.");
 const index = z.number().int().min(1).describe("Element number from the last read_page of this tab.");
 
 const DEFINITIONS = {
+  list_profiles: {
+    description: "List connected Chrome profile codes shown in the extension popup. Ask the user if the choice is unclear.",
+    schema: {},
+  },
+  select_profile: {
+    description: "Select a Chrome profile for this session by popup code. After switching, call read_page before using element numbers.",
+    schema: { code: z.string().trim().regex(/^[a-f0-9]{8}$/i) },
+  },
   read_page: {
     description:
       "Read the current page: URL, title, visible text and a numbered list of the visible interactive elements. " +
@@ -53,24 +62,29 @@ const DEFINITIONS = {
     },
   },
   list_tabs: {
-    description: "List all open tabs with id, title, URL, whether it is active and its window id.",
+    description: "List only tabs created by this session in the selected profile.",
     schema: {},
   },
   switch_tab: {
-    description: "Activate a tab and focus its window.",
-    schema: { tabId: z.number().int() },
+    description: "Set the session target without activating the tab or window.",
+    schema: { tabId: handle },
   },
   new_tab: {
-    description: "Open a new active tab, optionally at an http(s) URL, and wait for it to load.",
+    description: "Open a background tab, optionally at an http(s) URL, and wait for it to load.",
     schema: { url: z.string().optional() },
   },
   close_tab: {
     description: "Close a tab.",
-    schema: { tabId: z.number().int() },
+    schema: { tabId: handle },
+  },
+  resume_tab: {
+    description: "Resume a paused session tab only at the user's explicit request and after they leave the tab.",
+    schema: { tabId: handle },
   },
   screenshot: {
-    description: "Take a PNG screenshot of the visible area of the tab. A background tab is activated first (hidden tabs are not painted).",
-    schema: { tabId },
+    description: "Capture a background tab. On FOCUS_REQUIRED, explain which tab would be activated for capture. " +
+      "Explain it will stay visible and paused. Only pass the one-use focusToken after explicit consent in conversation. Stop if declined.",
+    schema: { tabId: handle, focusToken: z.string().min(1).optional() },
   },
 } satisfies Record<ToolName, { description: string; schema: z.ZodRawShape }>;
 
@@ -97,8 +111,10 @@ export function createHandlers(send: Send): Record<ToolName, Handler> {
         try {
           const data = await send(tool, args);
           if (tool === "screenshot") {
-            const shot = data as { data: string; mimeType?: string };
-            return { content: [{ type: "image", data: shot.data, mimeType: shot.mimeType ?? "image/png" }] };
+            const shot = data as { data: string; mimeType?: string; activated?: boolean };
+            const content: CallToolResult["content"] = [{ type: "image", data: shot.data, mimeType: shot.mimeType ?? "image/png" }];
+            if (shot.activated) content.push({ type: "text", text: "Tab activated for this screenshot and left paused." });
+            return { content };
           }
           return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
         } catch (error) {

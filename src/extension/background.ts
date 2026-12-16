@@ -1,7 +1,11 @@
-import { ToolError, type ToolName } from "../shared/protocol.js";
+import { isCommandMessage, ToolError, type CommandMessage } from "../shared/protocol.js";
 import { runTool } from "./actions.js";
 import { detachAll } from "./cdp.js";
-import { getSettings, setSession, updateBadge } from "./state.js";
+import { observeOwnership, queueCommand } from "./ownership.js";
+import { getSettings, initializeProfile, setSession, updateBadge } from "./state.js";
+
+observeOwnership();
+const localProfile = initializeProfile();
 
 async function ensureOffscreen(): Promise<void> {
   if (await chrome.offscreen.hasDocument()) return;
@@ -18,8 +22,12 @@ async function ensureOffscreen(): Promise<void> {
 
 type CommandResult = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
 
-async function handleCommand(tool: ToolName, args: Record<string, unknown>): Promise<CommandResult> {
-  const { enabled } = await getSettings();
+async function runCommand(command: CommandMessage): Promise<CommandResult> {
+  const { tool, args, profileId, sessionId, selectionId } = command;
+  const [profile, { enabled }] = await Promise.all([localProfile, getSettings()]);
+  if (profileId !== profile.id) {
+    return { ok: false, error: { code: "PROFILE_NOT_FOUND", message: "This command targets another profile." } };
+  }
   if (!enabled) {
     return {
       ok: false,
@@ -30,7 +38,7 @@ async function handleCommand(tool: ToolName, args: Record<string, unknown>): Pro
     };
   }
   try {
-    const { data, target } = await runTool(tool, args);
+    const { data, target } = await runTool(tool, args, { sessionId, profileId, selectionId });
     await setSession({ lastAction: { tool, target, at: Date.now() } });
     return { ok: true, data };
   } catch (error) {
@@ -43,10 +51,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return;
   switch (msg?.type) {
     case "get-settings":
-      void getSettings().then(({ token, port }) => sendResponse({ token, port }));
+      void Promise.all([getSettings(), localProfile]).then(([{ token, port }, profile]) =>
+        sendResponse({ token, port, profile }),
+      );
       return true;
     case "connection":
-      void setSession({ connected: !!msg.connected, authFailed: !!msg.authFailed }).then(updateBadge);
+      void setSession({
+        connected: !!msg.connected, authFailed: !!msg.authFailed,
+        connectionLost: !!msg.connectionLost, incompatible: !!msg.incompatible,
+      }).then(updateBadge);
       return;
     case "settings-changed":
       void (async () => {
@@ -57,7 +70,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       })();
       return;
     case "command":
-      void handleCommand(msg.tool, msg.args ?? {}).then(sendResponse);
+      if (!isCommandMessage(msg)) {
+        sendResponse({ ok: false, error: { code: "PROTOCOL_MISMATCH", message: "Invalid browser command." } });
+        return;
+      }
+      void queueCommand(msg, () => runCommand(msg)).then(sendResponse, () =>
+        sendResponse({ ok: false, error: { code: "TAB_NOT_OWNED", message: "Unable to verify tab ownership." } }),
+      );
       return true;
   }
 });

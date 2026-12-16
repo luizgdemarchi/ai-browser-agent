@@ -12,6 +12,13 @@
         padding: 12px 16px;
         border-bottom: 1px solid var(--borda);
       }
+      .identity {
+        flex: 1;
+      }
+      #profile-code {
+        margin-left: 4px;
+        font-weight: 600;
+      }
       main {
         display: grid;
         gap: 12px;
@@ -32,7 +39,6 @@
         font-weight: 400;
         text-align: left;
         white-space: normal;
-        transition: background-color 200ms ease-out, border-color 200ms ease-out;
       }
       #toggle:hover {
         border-color: var(--texto-2);
@@ -67,7 +73,6 @@
         height: 24px;
         border: 2px solid var(--texto-2);
         border-radius: 999px;
-        transition: border-color 200ms ease-out;
       }
       .switch::after {
         content: "";
@@ -78,7 +83,6 @@
         height: 16px;
         border-radius: 50%;
         background: var(--texto-2);
-        transition: transform 200ms ease-out, background-color 200ms ease-out;
       }
       #toggle[aria-pressed="true"] .switch {
         border-color: var(--sobre-ambar);
@@ -86,27 +90,6 @@
       #toggle[aria-pressed="true"] .switch::after {
         background: var(--sobre-ambar);
         transform: translateX(16px);
-      }
-      #toggle.pulse {
-        animation: no-ar 300ms ease-out;
-      }
-      @keyframes no-ar {
-        from {
-          box-shadow: 0 0 0 0 color-mix(in srgb, var(--ambar) 70%, transparent);
-        }
-        to {
-          box-shadow: 0 0 0 12px color-mix(in srgb, var(--ambar) 0%, transparent);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #toggle,
-        .switch,
-        .switch::after {
-          transition: none;
-        }
-        #toggle.pulse {
-          animation: none;
-        }
       }
 
       .pill {
@@ -144,21 +127,25 @@
   <body>
     <header class="header">
       <img src="icons/icon-48.png" alt="" width="24" height="24" />
-      <h1 class="name">AI Browser Agent</h1>
+      <div class="identity">
+        <h1 class="name">AI Browser Agent</h1>
+        <p>Este perfil <strong id="profile-code">…</strong></p>
+      </div>
       <span class="version" id="version"></span>
     </header>
     <main>
       <button id="toggle" type="button" aria-pressed="false">
         <span class="toggle-text">
-          <span id="toggle-title">IA sem controle</span>
-          <span id="toggle-desc">Clique para a IA poder usar este Chrome.</span>
+          <span id="toggle-title">Desligado</span>
+          <span id="toggle-desc">Clique para a IA poder usar este perfil.</span>
         </span>
         <span class="switch" aria-hidden="true"></span>
       </button>
       <p class="pill" role="status" aria-live="polite">
         <span id="dot" class="dot" aria-hidden="true"></span>
-        <span id="connection">Verificando conexão…</span>
+        <span id="connection">Conectando…</span>
       </p>
+      <p id="paused-count" role="status" hidden></p>
       <section id="last-action" class="card" aria-labelledby="last-action-title">
         <p id="last-action-title" class="card-title">Última ação</p>
         <p id="last-action-empty">Nenhuma ação ainda. Peça algo à IA no Claude Code ou no Codex.</p>

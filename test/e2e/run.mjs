@@ -1,9 +1,10 @@
+import { holdRead, prepare, waitUntil, workerOf } from "./profiles.mjs";
 // End-to-end test: real Chrome (Chrome for Testing) + the built extension + real MCP servers
 // over stdio. Uses port 18765 and a temporary AI_BROWSER_HOME so it never touches the
 // user's real token or port.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { createReadStream, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { createReadStream, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +14,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const EXT_DIR = join(ROOT, "dist/extension");
 const SERVER = join(ROOT, "dist/server/index.js");
 const FIXTURES = join(ROOT, "test/e2e/fixtures");
-const TMP = join(ROOT, ".e2e-tmp");
+const TMP = mkdtempSync(join(ROOT, ".e2e-tmp-"));
 const HOME = join(TMP, "home");
 const WS_PORT = 18765;
 const HTTP_PORT = 18080;
@@ -104,44 +105,60 @@ function findIndex(page, label) {
   return el.index;
 }
 
+async function pair(browser, token) {
+  await workerOf(browser, EXT_ID);
+  const [ui] = await browser.pages();
+  await ui.goto(`chrome-extension://${EXT_ID}/options.html`);
+  await ui.$eval("#port", (el) => (el.value = ""));
+  await ui.type("#port", String(WS_PORT));
+  await ui.type("#token", token);
+  await ui.click("#save-token");
+  await ui.goto(`chrome-extension://${EXT_ID}/popup.html`);
+  await ui.waitForSelector("#toggle");
+  if ((await ui.$eval("#toggle", (el) => el.getAttribute("aria-pressed"))) !== "true") await ui.click("#toggle");
+  await ui.waitForFunction(() => document.querySelector("#toggle").getAttribute("aria-pressed") === "true");
+  await ui.waitForFunction(() => document.querySelector("#connection").textContent === "Conectado", {
+    timeout: 10_000,
+  });
+  const code = await ui.$eval("#profile-code", el => el.textContent);
+  assert(/^[a-f0-9]{8}$/i.test(code), "invalid popup code " + code);
+  return { ui, code };
+}
+
+async function reject(client, name, args, code) {
+  const result = await call(client, name, args);
+  assert(result.isError && text(result).startsWith("[" + code + "]"), name + " expected " + code + ", got " + text(result));
+}
+
 async function main() {
-  rmSync(TMP, { recursive: true, force: true });
   mkdirSync(HOME, { recursive: true });
   const http = await serveFixtures();
-  const browser = await puppeteer.launch({
-    headless: true,
-    pipe: true,
-    enableExtensions: [EXT_DIR],
-    userDataDir: join(TMP, "profile"),
-  });
+  const browsers = [];
   const clients = [];
-
+  async function launch(label) {
+    const browser = await puppeteer.launch({
+      headless: true, pipe: true, protocolTimeout: 60000,
+      args: ["--disable-gpu", "--renderer-process-limit=3", "--disable-backgrounding-occluded-windows"], enableExtensions: [EXT_DIR], userDataDir: join(TMP, label),
+    });
+    browsers.push(browser);
+    return browser;
+  }
   try {
-    await browser.waitForTarget(
-      (t) => t.type() === "service_worker" && t.url().startsWith(`chrome-extension://${EXT_ID}/`),
-      { timeout: 15_000 },
-    );
-
-
     const a = await startClient("A");
     clients.push(a);
+    const b = await startClient("B");
+    clients.push(b);
     const token = readFileSync(join(HOME, "token"), "utf8").trim();
-
-    const ui = await browser.newPage();
-    await step("pair and turn on through the UI", async () => {
-      await ui.goto(`chrome-extension://${EXT_ID}/options.html`);
-      await ui.$eval("#port", (el) => (el.value = ""));
-      await ui.type("#port", String(WS_PORT));
-      await ui.type("#token", token);
-      await ui.click("#save-token");
-      await ui.goto(`chrome-extension://${EXT_ID}/popup.html`);
-      await ui.waitForSelector("#toggle");
-      if ((await ui.$eval("#toggle", (el) => el.getAttribute("aria-pressed"))) !== "true") await ui.click("#toggle");
-      await ui.waitForFunction(() => document.querySelector("#toggle").getAttribute("aria-pressed") === "true");
-      await ui.waitForFunction(() => document.querySelector("#connection").textContent === "Conectada ao servidor", {
-        timeout: 10_000,
-      });
-    });
+    const browser = await launch("A");
+    const second = await launch("B");
+    const { ui, code } = await pair(browser, token);
+    const { ui: uiB, code: codeB } = await pair(second, token);
+    const codes = async () => (await json(a, "list_profiles")).map(p => p.code).sort().join();
+    const expected = [code, codeB].sort().join();
+    assert(code !== codeB && await codes() === expected, "popup codes differ from MCP profiles");
+    await reject(a, "list_tabs", {}, "PROFILE_REQUIRED");
+    await Promise.all([ok(a, "select_profile", { code }), ok(b, "select_profile", { code: codeB })]);
+    console.log("PASS pair through UI, distinct popup codes, selection and relay");
 
     await step("popup has no horizontal scroll", async () => {
       // Measure at the popup's own width (300 px), as Chrome sizes the real popup to it.
@@ -180,15 +197,67 @@ async function main() {
       assert((await type()) === "password", `after Ocultar the token is ${await type()}`);
     });
 
-    const form = await browser.newPage();
-    await form.goto(`${BASE}/form.html`);
-    await form.bringToFront();
-    let formTab;
+    const [one, two] = await Promise.all([
+      prepare(browser, EXT_ID, BASE, "Alice"),
+      prepare(second, EXT_ID, BASE, "Bruno"),
+    ]);
+    console.log("PASS personal tabs and observers ready");
+    const verify = () => Promise.all([one.verify(), two.verify()]);
+    async function exercise(profile, client) {
+      const { watch, personal, account } = profile;
+      const external = String(await watch.native(personal[0].url));
+      await reject(client, "read_page", { tabId: external }, "TAB_NOT_OWNED");
+      await reject(client, "close_tab", { tabId: external }, "TAB_NOT_OWNED");
+      const url = BASE + "/form.html";
+      const { id: tabId } = await json(client, "navigate", { url: BASE + "/other.html" });
+      console.log(account, "created", tabId);
+      const next = await json(client, "navigate", { url });
+      assert(next.id === tabId && !next.active, "navigate changed target or activated it");
+      const form = await (await profile.browser.waitForTarget(t => t.url() === url)).page();
+      const other = await json(client, "new_tab", { url: BASE + "/other.html" });
+      const tabs = await json(client, "list_tabs");
+      assert(tabs.length === 2 && tabs.every(t => !t.active && [tabId, other.id].includes(t.id)), "external tab listed");
+      await ok(client, "switch_tab", { tabId });
+      console.log(account, "switching personal tabs");
+      await watch.activate(personal[1].page);
+      const page = await json(client, "read_page");
+      assert(page.tabId === tabId && page.title === "Formulário de teste", "logical target changed");
+      assert(page.text.includes("account=" + account), "wrong account " + page.text);
+      await ok(client, "fill_form", { fields: [{ index: findIndex(page, "Nome"), value: account }] });
+      await ok(client, "click", { index: findIndex(page, "Enviar") });
+      await ok(client, "close_tab", { tabId: other.id });
+      const marker = async () => {
+        const out = await form.$eval("#out", el => el.textContent);
+        assert(out.startsWith("Enviado: " + account + " /") && out.endsWith("trusted=true"), "bad marker " + out);
+      };
+      await marker();
+      await profile.verify();
+      return { form, tabId, marker };
+    }
+    const [first, last] = await Promise.all([exercise(one, a), exercise(two, b)]);
+    const { form, tabId: formTab } = first;
+    await reject(a, "read_page", { tabId: last.tabId }, "TAB_NOT_OWNED");
+    await reject(b, "close_tab", { tabId: formTab }, "TAB_NOT_OWNED");
+    console.log("PASS concurrent isolated accounts, personal switches, cross-profile IDs");
 
-    await step("C3 read_page on the active tab", async () => {
+    await step("disconnect and reconnect one profile", async () => {
+      async function setToken(token) {
+        await ui.evaluate(async token => {
+          await chrome.storage.local.set({ token });
+          await chrome.runtime.sendMessage({ type: "settings-changed" }).catch(() => {});
+        }, token);
+      }
+      await setToken("");
+      await waitUntil(async () => await codes() === codeB, "profile disconnect");
+      await reject(a, "list_tabs", {}, "PROFILE_NOT_FOUND");
+      await ok(b, "read_page");
+      await setToken(token);
+      await waitUntil(async () => await codes() === expected, "same codes after reconnect");
+      await ui.goto("chrome-extension://" + EXT_ID + "/popup.html");
+      await ui.waitForFunction(code => document.querySelector("#profile-code").textContent === code, {}, code);
+      await Promise.all([first.marker(), last.marker(), verify()]);
       const page = await json(a, "read_page");
-      assert(page.title === "Formulário de teste", `active tab is "${page.title}"`);
-      formTab = page.tabId;
+      assert(page.tabId === formTab && page.text.includes("account=Alice"), "lost account after reconnect");
     });
 
     await step("C3 fill_form + click + trusted events", async () => {
@@ -207,6 +276,15 @@ async function main() {
       const after = await json(a, "read_page", { tabId: formTab });
       const expected = "Enviado: Ana / ana@x.com / pro / true / trusted=true";
       assert(after.text.includes(expected), `page text does not contain "${expected}":\n${after.text}`);
+    });
+
+    await step("covered click is rejected and free click works", async () => {
+      const page = await json(a, "read_page", { tabId: formTab });
+      const result = await call(a, "click", { tabId: formTab, index: findIndex(page, "Coberto") });
+      assert(result.isError && text(result).startsWith("[ELEMENT_COVERED]"), `got: ${text(result)}`);
+      assert(!(await form.$eval("#covered", (el) => el.dataset.clicked)), "covered button was clicked");
+      await ok(a, "click", { tabId: formTab, index: findIndex(page, "Livre") });
+      assert((await form.$eval("#free", (el) => el.dataset.clicked)) === "yes", "free button was not clicked");
     });
 
     await step("dialog opened by a click is dismissed and reported", async () => {
@@ -229,11 +307,15 @@ async function main() {
       const tabs = await json(a, "list_tabs");
       assert(tabs.some((t) => t.id === formTab) && tabs.some((t) => t.id === otherTab), "both tabs should be listed");
       const switched = await json(a, "switch_tab", { tabId: formTab });
-      assert(switched.active === true, "form tab should be active");
+      assert(switched.target && !switched.active, "logical target must remain inactive");
     });
 
-    await step("C3 screenshot is a PNG", async () => {
-      const result = await ok(a, "screenshot", { tabId: formTab });
+    await step("C3 screenshot is PNG or requests permission", async () => {
+      const result = await call(a, "screenshot", { tabId: formTab });
+      if (result.isError) {
+        assert(text(result).startsWith("[FOCUS_REQUIRED]"), text(result));
+        return;
+      }
       const image = result.content.find((c) => c.type === "image");
       assert(image, "no image content");
       const buf = Buffer.from(image.data, "base64");
@@ -246,17 +328,66 @@ async function main() {
       assert(!tabs.some((t) => t.id === otherTab), "closed tab still listed");
     });
 
-    const b = await startClient("B");
-    clients.push(b);
+    await step("forced screenshot failure requests focus without activating", async () => {
+      const worker = await workerOf(browser, EXT_ID);
+      await worker.evaluate(() => {
+        const original = chrome.debugger.sendCommand;
+        chrome.debugger.sendCommand = (...args) => {
+          if (args[1] === "Page.captureScreenshot") {
+            chrome.debugger.sendCommand = original;
+            globalThis.forced = true;
+            return Promise.reject(new Error("forced capture failure"));
+          }
+          return original.apply(chrome.debugger, args);
+        };
+      });
+      await reject(a, "screenshot", { tabId: formTab }, "FOCUS_REQUIRED");
+      assert(await worker.evaluate(() => globalThis.forced), "capture not attempted");
+      await verify();
+    });
+
+    await step("pause with queued type, independent relay, explicit resume", async () => {
+      const worker = await workerOf(browser, EXT_ID);
+      const target = { tabId: formTab };
+      const before = await json(a, "read_page", target);
+      const args = { ...target, index: findIndex(before, "Nome"), text: "queued" };
+      await holdRead(worker);
+      const read = call(a, "read_page", target);
+      let queued;
+      try {
+        await waitUntil(() => worker.evaluate(() => globalThis.held), "held read");
+        queued = call(a, "type", args);
+        await waitUntil(() => worker.evaluate(() => globalThis.queued), "queued action");
+        await one.watch.activate(form);
+      } finally {
+        await worker.evaluate(() => globalThis.release?.());
+      }
+      for (const result of await Promise.all([read, queued])) {
+        assert(result.isError && text(result).startsWith("[TAB_PAUSED]"), "expected pause, got " + text(result));
+      }
+      await reject(a, "resume_tab", target, "TAB_PAUSED");
+      const page = await json(b, "read_page");
+      await ok(b, "type", { index: findIndex(page, "Nome"), text: "still working" });
+      assert(await last.form.$eval("#nome", el => el.value) === "still working", "other session stopped");
+      await one.watch.activate(one.personal[0].page);
+      await reject(a, "close_tab", target, "TAB_PAUSED");
+      await reject(a, "type", args, "TAB_PAUSED");
+      assert(await form.$eval("#nome", el => el.value) === "Ana", "unexpected effect while paused");
+      await ok(a, "resume_tab", target);
+      const resumed = await json(a, "read_page", target);
+      await ok(a, "type", { index: findIndex(resumed, "Nome"), text: "resumed" });
+      assert(await form.$eval("#nome", el => el.value) === "resumed", "resume did not work");
+      await verify();
+    });
+
     await step("C5 two servers at once", async () => {
       await ok(a, "list_tabs");
       await succeedsWithin(b, "list_tabs", 10_000);
     });
 
     await step("C6a service worker stopped", async () => {
-      const session = await form.createCDPSession();
-      await session.send("ServiceWorker.enable");
-      await session.send("ServiceWorker.stopAllWorkers");
+      const worker = await workerOf(browser, EXT_ID);
+      await worker.close();
       const swAlive = () => browser.targets().some((t) => t.type() === "service_worker" && t.url().includes(EXT_ID));
       for (let i = 0; i < 30 && swAlive(); i++) await sleep(100);
       assert(!swAlive(), "the service worker did not stop");
@@ -271,43 +402,46 @@ async function main() {
       console.log(`  list_tabs answered ${ms} ms after the owner closed`);
     });
 
+    await verify();
+    await browser.close();
+    await two.watch.activate(uiB);
+    const tabB = last.tabId;
     await step("C4 redirect into a blocked domain", async () => {
-      await ui.bringToFront();
-      await ui.goto(`chrome-extension://${EXT_ID}/options.html`);
-      await ui.type("#new-domain", "localhost");
-      await ui.click("#add-domain");
-      await ui.waitForFunction(() => document.querySelector("#blocklist").textContent.includes("localhost"));
-      const result = await call(b, "navigate", { tabId: formTab, url: `${BASE}/redirect` });
+      await uiB.goto(`chrome-extension://${EXT_ID}/options.html`);
+      await uiB.type("#new-domain", "localhost");
+      await uiB.click("#add-domain");
+      await uiB.waitForFunction(() => document.querySelector("#blocklist").textContent.includes("localhost"));
+      const result = await call(b, "navigate", { tabId: tabB, url: `${BASE}/redirect` });
       assert(result.isError && text(result).startsWith("[DOMAIN_BLOCKED]"), `got: ${text(result)}`);
       assert(!text(result).includes("Outra aba"), "the blocked page title leaked");
       const tabs = await json(b, "list_tabs");
-      const tab = tabs.find((t) => t.id === formTab);
+      const tab = tabs.find((t) => t.id === tabB);
       assert(tab && !tab.url.includes("localhost"), `tab should have left the blocked page, is at ${tab?.url}`);
-      await ok(b, "navigate", { tabId: formTab, url: `${BASE}/form.html` });
+      await ok(b, "navigate", { tabId: tabB, url: `${BASE}/form.html` });
     });
 
     await step("C4 blocked domain", async () => {
-      await ui.bringToFront();
-      await ui.goto(`chrome-extension://${EXT_ID}/options.html`);
-      await ui.type("#new-domain", "127.0.0.1:18080"); // the port must be ignored
-      await ui.click("#add-domain");
-      await ui.waitForFunction(() => document.querySelector("#blocklist").textContent.includes("127.0.0.1"));
-      const result = await call(b, "read_page", { tabId: formTab });
+      await uiB.goto(`chrome-extension://${EXT_ID}/options.html`);
+      await uiB.type("#new-domain", "127.0.0.1:18080"); // the port must be ignored
+      await uiB.click("#add-domain");
+      await uiB.waitForFunction(() => document.querySelector("#blocklist").textContent.includes("127.0.0.1"));
+      const result = await call(b, "read_page", { tabId: tabB });
       assert(result.isError && text(result).startsWith("[DOMAIN_BLOCKED]"), `got: ${text(result)}`);
     });
 
     await step("C4 extension off", async () => {
-      await ui.bringToFront();
-      await ui.goto(`chrome-extension://${EXT_ID}/popup.html`);
-      await ui.waitForSelector("#toggle");
-      if ((await ui.$eval("#toggle", (el) => el.getAttribute("aria-pressed"))) === "true") await ui.click("#toggle");
-      await ui.waitForFunction(() => document.querySelector("#toggle").getAttribute("aria-pressed") === "false");
+      await uiB.goto(`chrome-extension://${EXT_ID}/popup.html`);
+      await uiB.waitForSelector("#toggle");
+      if ((await uiB.$eval("#toggle", (el) => el.getAttribute("aria-pressed"))) === "true") await uiB.click("#toggle");
+      await uiB.waitForFunction(() => document.querySelector("#toggle").getAttribute("aria-pressed") === "false");
       const result = await call(b, "list_tabs");
       assert(result.isError && text(result).startsWith("[EXTENSION_OFF]"), `got: ${text(result)}`);
     });
+    await two.verify();
+    console.log("PASS personal URLs and fields unchanged, zero unexpected activation or focus events");
   } finally {
     for (const c of clients) await c.close().catch(() => {});
-    await browser.close().catch(() => {});
+    await Promise.all(browsers.map(browser => browser.close().catch(() => {})));
     await new Promise((r) => http.close(r));
     rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   }

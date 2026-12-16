@@ -6,10 +6,23 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import WebSocket, { WebSocketServer } from "ws";
 import {
+  CLOSE_INCOMPATIBLE,
   CLOSE_UNAUTHORIZED,
+  PROTOCOL_VERSION,
+  UPDATE_REQUIRED,
+  isCommandMessage,
   isErrorCode,
+  isHelloMessage,
+  isListProfilesMessage,
+  isProfileIdentity,
+  isWelcomeMessage,
+  profileIdentity,
   ToolError,
+  type BrowserToolName,
+  type CommandContext,
   type CommandMessage,
+  type ListProfilesMessage,
+  type ProfileIdentity,
   type ResultMessage,
   type Role,
   type ToolName,
@@ -24,9 +37,13 @@ export interface BridgeOptions {
   log?: (message: string) => void;
 }
 
+type Selection = Pick<CommandContext, "profileId" | "selectionId">;
+
 export interface Bridge {
   readonly role: "owner" | "relay" | "idle";
   start(): Promise<void>;
+  listProfiles(): Promise<ProfileIdentity[]>;
+  sendTo(selection: Selection, tool: BrowserToolName, args: Record<string, unknown>): Promise<unknown>;
   send(tool: ToolName, args: Record<string, unknown>): Promise<unknown>;
   close(): Promise<void>;
 }
@@ -37,15 +54,8 @@ interface Pending {
   timer: NodeJS.Timeout;
   /** The socket the command went out on. */
   socket: WebSocket;
-}
-
-/** Where the owner must send the result of a command it forwarded to the extension. */
-interface Forwarded {
-  relay: WebSocket;
-  relayId: string;
-  timer: NodeJS.Timeout;
-  /** The extension socket the command went out on. */
-  extension: WebSocket;
+  /** If forwarded by the owner, the socket that requested the command. */
+  relay?: WebSocket;
 }
 
 const RELAY_RETRY_MS = 300;
@@ -86,6 +96,9 @@ export function createBridge(options: BridgeOptions): Bridge {
   const commandTimeoutMs = options.commandTimeoutMs ?? 35_000;
   const log = options.log ?? ((m: string) => process.stderr.write(`[ai-browser] ${m}\n`));
   const extensionOrigin = `chrome-extension://${extensionId}`;
+  // The stdio process keeps its identity through owner changes and relay reconnects.
+  const sessionId = randomUUID();
+  let selection: Selection | undefined;
 
   let role: Bridge["role"] = "idle";
   let closed = false;
@@ -93,8 +106,8 @@ export function createBridge(options: BridgeOptions): Bridge {
   // Owner state.
   let http: Server | null = null;
   let wss: WebSocketServer | null = null;
-  let extension: WebSocket | null = null;
-  const forwarded = new Map<string, Forwarded>();
+  const extensions = new Map<string, WebSocket>();
+  let legacyExtension = false;
 
   // Relay state.
   let upstream: WebSocket | null = null;
@@ -102,25 +115,29 @@ export function createBridge(options: BridgeOptions): Bridge {
   let connecting: Promise<void> | null = null;
   /** Set while the owner keeps refusing our token. */
   let tokenRefused = false;
+  let legacyOwner = false;
   /** Relay socket still in its handshake. */
   let dialing: WebSocket | null = null;
 
   // Commands sent by this server, in either role.
   const pending = new Map<string, Pending>();
 
-  function failAllPending(error: ToolError): void {
+  function failPending(error: ToolError, socket?: WebSocket): void {
     for (const [id, p] of pending) {
+      if (socket && p.socket !== socket && p.relay !== socket) continue;
       clearTimeout(p.timer);
       p.reject(error);
       pending.delete(id);
     }
   }
 
-  function settle(id: string, result: ResultMessage): void {
-    const p = pending.get(id);
-    if (!p) return;
+  function settle(socket: WebSocket, msg: Record<string, unknown>): void {
+    if (msg.type !== "result" || typeof msg.id !== "string" || typeof msg.ok !== "boolean") return;
+    const p = pending.get(msg.id);
+    if (!p || p.socket !== socket) return;
+    const result = msg as unknown as ResultMessage;
     clearTimeout(p.timer);
-    pending.delete(id);
+    pending.delete(msg.id);
     if (result.ok) p.resolve(result.data);
     else p.reject(toError(result));
   }
@@ -134,25 +151,27 @@ export function createBridge(options: BridgeOptions): Bridge {
     return null;
   }
 
-  /** Fails at once every command that went out on this extension socket. */
-  function failCommandsOn(socket: WebSocket, error: ToolError): void {
-    for (const [id, p] of pending) {
-      if (p.socket !== socket) continue;
-      clearTimeout(p.timer);
-      pending.delete(id);
-      p.reject(error);
-    }
-    for (const [id, f] of forwarded) {
-      if (f.extension !== socket) continue;
-      clearTimeout(f.timer);
-      forwarded.delete(id);
-      sendResult(f.relay, f.relayId, error);
-    }
+  function mismatch(): ToolError {
+    return new ToolError("PROTOCOL_MISMATCH", UPDATE_REQUIRED);
   }
 
-  function dropExtension(socket: WebSocket, error: ToolError): void {
-    if (extension === socket) extension = null;
-    failCommandsOn(socket, error);
+  function profiles(): ProfileIdentity[] {
+    if (!extensions.size && legacyExtension) throw mismatch();
+    return Array.from(extensions.keys(), profileIdentity);
+  }
+
+  function ambiguous(): ToolError {
+    return new ToolError("PROFILE_AMBIGUOUS", "Several profiles share a code. Disconnect the duplicate before continuing.");
+  }
+
+  function destination(id: string): WebSocket {
+    const socket = extensions.get(id);
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      throw new ToolError("PROFILE_NOT_FOUND", "The selected profile is disconnected. Reconnect it or explicitly select another.");
+    }
+    const { code } = profileIdentity(id);
+    if (profiles().some((p) => p.id !== id && p.code === code)) throw ambiguous();
+    return socket;
   }
 
   function sendResult(socket: WebSocket, id: string, outcome: ToolError | { data: unknown }): void {
@@ -164,43 +183,27 @@ export function createBridge(options: BridgeOptions): Bridge {
     socket.send(JSON.stringify(message));
   }
 
-  function onExtensionMessage(msg: Record<string, unknown>): void {
-    if (msg.type !== "result" || typeof msg.id !== "string") return;
-    const result = msg as unknown as ResultMessage;
-    const f = forwarded.get(result.id);
-    if (f) {
-      clearTimeout(f.timer);
-      forwarded.delete(result.id);
-      if (f.relay.readyState === WebSocket.OPEN) {
-        f.relay.send(JSON.stringify({ ...result, id: f.relayId }));
-      }
-      return;
-    }
-    settle(result.id, result);
-  }
-
-  function onRelayMessage(relay: WebSocket, msg: Record<string, unknown>): void {
+  async function onRelayMessage(relay: WebSocket, msg: Record<string, unknown>): Promise<void> {
     if (msg.type !== "command" || typeof msg.id !== "string") return;
-    const cmd = msg as unknown as CommandMessage;
-    if (!extension) {
-      sendResult(relay, cmd.id, notConnected());
-      return;
+    try {
+      if (isListProfilesMessage(msg)) return sendResult(relay, msg.id, { data: profiles() });
+      if (!isCommandMessage(msg)) throw mismatch();
+      // Relays can reuse IDs. Only the owner generates IDs visible to extensions.
+      const data = await request(destination(msg.profileId), { ...msg, id: randomUUID() }, relay);
+      sendResult(relay, msg.id, { data });
+    } catch (error) {
+      sendResult(relay, msg.id, error instanceof ToolError ? error : notConnected());
     }
-    const id = randomUUID();
-    const timer = setTimeout(() => {
-      forwarded.delete(id);
-      sendResult(relay, cmd.id, timeoutError(cmd.tool));
-    }, commandTimeoutMs);
-    forwarded.set(id, { relay, relayId: cmd.id, timer, extension });
-    extension.send(JSON.stringify({ type: "command", id, tool: cmd.tool, args: cmd.args ?? {} }));
   }
 
   function onConnection(socket: WebSocket, req: IncomingMessage): void {
     const expected = expectedRole(req);
     let authed: Role | null = null;
+    let profileId: string | undefined;
     const helloTimer = setTimeout(() => socket.close(CLOSE_UNAUTHORIZED, "hello timeout"), helloTimeoutMs);
 
     socket.on("message", (raw) => {
+      if (socket.readyState !== WebSocket.OPEN) return;
       if (!authed && rawLength(raw) > MAX_HELLO_BYTES) {
         clearTimeout(helloTimer);
         socket.close(CLOSE_UNAUTHORIZED, "unauthorized");
@@ -214,41 +217,44 @@ export function createBridge(options: BridgeOptions): Bridge {
           socket.close(CLOSE_UNAUTHORIZED, "unauthorized");
           return;
         }
-        authed = expected;
-        socket.send(JSON.stringify({ type: "welcome" }));
-        if (authed === "extension") {
-          const previous = extension;
-          extension = socket;
-          if (previous && previous !== socket) {
-            dropExtension(
-              previous,
-              new ToolError("NOT_CONNECTED", "Another browser connection replaced the one running this command. Try again."),
-            );
-            previous.close(1000, "replaced");
+        if (msg.version !== PROTOCOL_VERSION) {
+          if (expected === "extension") legacyExtension = true;
+          socket.close(CLOSE_INCOMPATIBLE, UPDATE_REQUIRED);
+          return;
+        }
+        if (!isHelloMessage(msg)) {
+          socket.close(CLOSE_UNAUTHORIZED, "unauthorized");
+          return;
+        }
+        if (msg.role === "extension") {
+          const { id, code } = msg.profile;
+          if (extensions.has(id)) {
+            socket.close(1008, "Profile already connected.");
+            return;
           }
+          legacyExtension = false;
+          for (const [otherId, other] of extensions) {
+            if (profileIdentity(otherId).code === code) failPending(ambiguous(), other);
+          }
+          profileId = id;
+          extensions.set(id, socket);
           log("extension connected");
         }
+        authed = msg.role;
+        socket.send(JSON.stringify({ type: "welcome", version: PROTOCOL_VERSION }));
         return;
       }
-      if (authed === "extension") onExtensionMessage(msg);
-      else onRelayMessage(socket, msg);
+      if (authed === "extension") settle(socket, msg);
+      else void onRelayMessage(socket, msg);
     });
 
     socket.on("close", () => {
       clearTimeout(helloTimer);
-      if (authed === "extension") {
-        const wasCurrent = extension === socket;
-        dropExtension(socket, new ToolError("NOT_CONNECTED", "The browser extension disconnected while running the command."));
-        if (wasCurrent) log("extension disconnected");
+      if (profileId && extensions.get(profileId) === socket) {
+        extensions.delete(profileId);
+        log("extension disconnected");
       }
-      if (authed === "relay") {
-        for (const [id, f] of forwarded) {
-          if (f.relay === socket) {
-            clearTimeout(f.timer);
-            forwarded.delete(id);
-          }
-        }
-      }
+      failPending(new ToolError("NOT_CONNECTED", "Connection lost. The action may already have occurred."), socket);
     });
     socket.on("error", () => {});
   }
@@ -306,12 +312,18 @@ export function createBridge(options: BridgeOptions): Bridge {
         if (dialing === ws) dialing = null;
         resolve(ok);
       };
-      ws.on("open", () => ws.send(JSON.stringify({ type: "hello", role: "relay", token })));
+      ws.on("open", () => ws.send(JSON.stringify({ type: "hello", role: "relay", version: PROTOCOL_VERSION, token })));
       ws.on("message", (raw) => {
         const msg = parse(raw);
-        if (!msg) return;
+        if (!msg || ws.readyState !== WebSocket.OPEN) return;
         if (msg.type === "welcome") {
+          if (!isWelcomeMessage(msg)) {
+            legacyOwner = true;
+            ws.close(CLOSE_INCOMPATIBLE, UPDATE_REQUIRED);
+            return;
+          }
           tokenRefused = false;
+          legacyOwner = false;
           upstream = ws;
           upstreamReady = true;
           role = "relay";
@@ -319,9 +331,10 @@ export function createBridge(options: BridgeOptions): Bridge {
           finish(true);
           return;
         }
-        if (msg.type === "result" && typeof msg.id === "string") settle(msg.id, msg as unknown as ResultMessage);
+        if (upstream === ws) settle(ws, msg);
       });
       ws.on("close", (code) => {
+        if (code === CLOSE_INCOMPATIBLE) legacyOwner = true;
         if (code === CLOSE_UNAUTHORIZED) {
           if (!tokenRefused) log("the server on this port refused our token (different AI_BROWSER_HOME?)");
           tokenRefused = true;
@@ -330,7 +343,7 @@ export function createBridge(options: BridgeOptions): Bridge {
           upstream = null;
           upstreamReady = false;
           role = "idle";
-          failAllPending(new ToolError("NOT_CONNECTED", "Lost the connection to the server that owns the browser link. Try again."));
+          failPending(new ToolError("NOT_CONNECTED", "Lost the server connection. The action may already have occurred."), ws);
           if (!closed) void ensureConnected();
         }
         finish(false);
@@ -345,9 +358,14 @@ export function createBridge(options: BridgeOptions): Bridge {
     if (connecting) return connecting;
     connecting = (async () => {
       while (!closed) {
-        if (await tryOwn()) break;
+        if (await tryOwn()) {
+          legacyOwner = false;
+          tokenRefused = false;
+          break;
+        }
+        if (closed) break;
         if (await connectRelay()) break;
-        await new Promise((r) => setTimeout(r, tokenRefused ? REFUSED_RETRY_MS : RELAY_RETRY_MS));
+        if (!closed) await new Promise((r) => setTimeout(r, tokenRefused || legacyOwner ? REFUSED_RETRY_MS : RELAY_RETRY_MS));
       }
     })().finally(() => {
       connecting = null;
@@ -379,6 +397,7 @@ export function createBridge(options: BridgeOptions): Bridge {
     let watcher: NodeJS.Timeout | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
+        if (legacyOwner) return reject(mismatch());
         reject(
           tokenRefused
             ? refusedError()
@@ -390,6 +409,7 @@ export function createBridge(options: BridgeOptions): Bridge {
       }, ms);
       // A refused token will not fix itself while we wait: fail now.
       watcher = setInterval(() => {
+        if (legacyOwner) reject(mismatch());
         if (tokenRefused) reject(refusedError());
       }, 100);
     });
@@ -401,19 +421,66 @@ export function createBridge(options: BridgeOptions): Bridge {
     }
   }
 
-  async function send(tool: ToolName, args: Record<string, unknown>): Promise<unknown> {
-    await connectedWithin(commandTimeoutMs);
-    const target = role === "owner" ? extension : upstreamReady ? upstream : null;
-    if (!target) throw notConnected();
-    const id = randomUUID();
+  function request(target: WebSocket, command: CommandMessage | ListProfilesMessage, relay?: WebSocket): Promise<unknown> {
+    if (target.readyState !== WebSocket.OPEN) throw notConnected();
+    const { id, tool } = command;
+    const message = JSON.stringify(command);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(timeoutError(tool));
       }, commandTimeoutMs + (role === "relay" ? 1000 : 0));
-      pending.set(id, { resolve, reject, timer, socket: target });
-      target.send(JSON.stringify({ type: "command", id, tool, args } satisfies CommandMessage));
+      pending.set(id, { resolve, reject, timer, socket: target, relay });
+      target.send(message);
     });
+  }
+
+  async function listProfiles(): Promise<ProfileIdentity[]> {
+    await connectedWithin(commandTimeoutMs);
+    if (role === "owner") return profiles();
+    if (!upstream) throw notConnected();
+    const result = await request(upstream, { type: "command", id: randomUUID(), sessionId, tool: "list_profiles", args: {} });
+    if (!Array.isArray(result) || !result.every(isProfileIdentity)) throw mismatch();
+    return result;
+  }
+
+  async function sendTo(selection: Selection, tool: BrowserToolName, args: Record<string, unknown>): Promise<unknown> {
+    const { profileId, selectionId } = selection;
+    const command = { type: "command", id: randomUUID(), sessionId, profileId, selectionId, tool, args };
+    if (!isCommandMessage(command)) throw mismatch();
+    await connectedWithin(commandTimeoutMs);
+    const target = role === "owner" ? destination(profileId) : upstream;
+    if (!target) throw notConnected();
+    return request(target, command);
+  }
+
+  // Resolve destinations in call order. Never wait for an in-flight browser action to finish.
+  let selecting = Promise.resolve();
+  async function choose(code?: string): Promise<Selection> {
+    if (code === undefined && selection) return selection;
+    const available = await listProfiles();
+    const matches = code === undefined ? available : available.filter((profile) => profile.code === code);
+    if (!matches.length) {
+      if (code === undefined) throw notConnected();
+      throw new ToolError("PROFILE_NOT_FOUND", "No connected profile matches this code. Call list_profiles.");
+    }
+    if (matches.length > 1) {
+      if (code !== undefined || new Set(matches.map((p) => p.code)).size === 1) throw ambiguous();
+      throw new ToolError("PROFILE_REQUIRED", "Call list_profiles and ask which code to use with select_profile.");
+    }
+    const profileId = matches[0]!.id;
+    if (selection?.profileId !== profileId) selection = { profileId, selectionId: randomUUID() };
+    return selection;
+  }
+
+  async function send(tool: ToolName, args: Record<string, unknown>): Promise<unknown> {
+    if (tool === "list_profiles") return (await listProfiles()).map(({ code }) => ({ code }));
+    const code = tool === "select_profile" ? String(args.code ?? "").trim().toUpperCase() : undefined;
+    const destination = selecting.then(() => choose(code));
+    selecting = destination.then(() => {}, () => {});
+    const pinned = await destination;
+    if (tool === "select_profile") return { code: profileIdentity(pinned.profileId).code };
+    return sendTo(pinned, tool, args);
   }
 
   return {
@@ -421,10 +488,12 @@ export function createBridge(options: BridgeOptions): Bridge {
       return role;
     },
     start: ensureConnected,
+    listProfiles,
+    sendTo,
     send,
     async close() {
       closed = true;
-      failAllPending(new ToolError("NOT_CONNECTED", "The MCP server is shutting down."));
+      failPending(new ToolError("NOT_CONNECTED", "The MCP server is shutting down."));
       dialing?.terminate();
       dialing = null;
       upstream?.close();
@@ -437,7 +506,7 @@ export function createBridge(options: BridgeOptions): Bridge {
       if (http) await new Promise<void>((r) => http!.close(() => r()));
       wss = null;
       http = null;
-      extension = null;
+      extensions.clear();
       role = "idle";
     },
   };

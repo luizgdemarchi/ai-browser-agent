@@ -7,6 +7,7 @@ export interface PageElement {
   tag: string;
   role: string;
   label: string;
+  context: string;
   value: string | boolean;
 }
 
@@ -111,6 +112,27 @@ function roleOf(el: Element): string {
   return tag;
 }
 
+function contextOf(el: Element): string {
+  const view = el.ownerDocument.defaultView;
+  if (!view) return "";
+  // Start with the closest wrapper, so repeated cards inside a section retain
+  // their own context. Skip controls and hidden content, including CSS-hidden text.
+  const visibleText = (node: Node): string => {
+    if (node.nodeType === 3) return node.textContent ?? "";
+    if (node.nodeType !== 1) return "";
+    const element = node as Element;
+    if (element.matches(`${INTERACTIVE}, script, style, [hidden], [aria-hidden=true]`)) return "";
+    const style = view.getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden") return "";
+    return [...element.childNodes].map(visibleText).join(" ");
+  };
+  for (let container = el.parentElement; container && container !== el.ownerDocument.body; container = container.parentElement) {
+    const text = clip(visibleText(container), 160);
+    if (text) return text;
+  }
+  return "";
+}
+
 /** Documents of the page: the top document plus every same-origin iframe, depth-first. */
 function documents(root: Document): Document[] {
   const docs = [root];
@@ -143,6 +165,7 @@ export function collect(root: Document = document): PageSnapshot {
       tag: el.tagName.toLowerCase(),
       role: roleOf(el),
       label: labelOf(el),
+      context: contextOf(el),
       value: valueOf(el),
     })),
   };
@@ -162,18 +185,30 @@ function elementAt(index: number): Element {
 /** Scrolls the element into view and returns its center in top-frame viewport CSS pixels. */
 export function locate(index: number): { x: number; y: number } {
   const el = elementAt(index);
+  if (el.matches(":disabled") || el.closest('[aria-disabled="true"]')) {
+    throw new ToolError("ELEMENT_DISABLED", `Element ${index} is disabled. Read the page again and check its state.`);
+  }
   el.scrollIntoView({ block: "center", inline: "center" });
   const rect = el.getBoundingClientRect();
+  if (!isVisible(el)) throw new ToolError("ELEMENT_NOT_FOUND", `Element ${index} is no longer visible. Call read_page again.`);
   let x = rect.left + rect.width / 2;
   let y = rect.top + rect.height / 2;
-  for (let win: Window | null = el.ownerDocument.defaultView; win && win !== win.parent; win = win.parent) {
+  let target: Element = el;
+  for (let win: Window | null = el.ownerDocument.defaultView; win; win = win.parent) {
+    const hit = win.document.elementFromPoint(x, y);
+    if (!hit || (hit !== target && !target.contains(hit))) {
+      throw new ToolError("ELEMENT_COVERED", `Element ${index} cannot be clicked at its center. Read the page again and remove any obstruction.`);
+    }
+    if (win === win.parent) break;
     const frame = win.frameElement;
-    if (!frame) break;
+    if (!frame) throw new ToolError("ELEMENT_NOT_FOUND", `Element ${index} is no longer in a frame. Call read_page again.`);
     const frameRect = frame.getBoundingClientRect();
     x += frameRect.left + frame.clientLeft;
     y += frameRect.top + frame.clientTop;
+    target = frame;
   }
-  return { x: Math.round(x), y: Math.round(y) };
+  // Dispatch at the exact point that was hit-tested, including fractional CSS pixels.
+  return { x, y };
 }
 
 /** Focuses the element and selects its content, so the next key press replaces it. */
