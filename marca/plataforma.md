@@ -11,3 +11,6 @@ Um assistente que mostra quando está trabalhando e deixa a pessoa interromper a
 
 ## Assinatura
 A pata pousa e levanta. Mostrar estado com forma e palavras, sem depender de cor. Evitar o robô genérico. Preservar os ícones antigos até aprovação do novo desenho.
+
+## Rodada 2
+As três propostas iniciais foram rejeitadas. O motivo específico permanece em aberto. Nesta rodada, evitar cartões que só trocam o tom de uma faixa e de um botão. Comparar silhuetas na bandeja, desenho das letras e estados reais de uso. Explorar o texugo, o gesto do cursor e um companheiro de mesa em pixels. Os símbolos são estudos.
