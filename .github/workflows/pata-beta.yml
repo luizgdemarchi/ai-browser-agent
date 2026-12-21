@@ -4,135 +4,16 @@ on:
     branches: [dist/pata-030-beta1]
     paths: [.github/workflows/pata-beta.yml]
 permissions:
-  actions: read
   contents: write
 jobs:
-  package:
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.runner == 'macos-arm64' && 'macos-15-intel' || matrix.runner }}
-    env:
-      PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: 33f32c20d3afc40c5f427258b5881da710c15f6a
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: node scripts/setup-desktop.mjs --stage
-      - run: node desktop/probe.cjs
-        if: matrix.runner != 'macos-arm64'
-      - run: npm ci --prefix desktop --ignore-scripts
-      - name: Build unsigned desktop installer
-        working-directory: desktop
-        shell: pwsh
-        run: |
-          $arch = if ('${{ matrix.runner }}' -eq 'windows-11-arm') { 'arm64' } else { 'x64' }
-          & .\node_modules\.bin\electron-builder.cmd --win nsis "--$arch" --publish never 2>&1 | Tee-Object -FilePath build.log
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $app = Get-ChildItem dist -Recurse -Filter Pata.exe | Select-Object -First 1
-          if (!$app) { throw 'Pata.exe missing' }
-          $bytes = [IO.File]::ReadAllBytes($app.FullName)
-          $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes,60)+4)
-          if (($arch -eq 'arm64' -and $machine -ne 0xAA64) -or ($arch -eq 'x64' -and $machine -ne 0x8664)) { throw 'Wrong architecture' }
-          if (!(Test-Path dist/*.exe)) {
-            $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-            if (!(Test-Path $compiler)) { throw 'No Inno Setup' }
-            @"
-          [Setup]
-          AppName=Pata
-          AppVersion=0.3.0
-          AppId=com.luizgdemarchi.pata
-          DefaultDirName={localappdata}\Programs\Pata
-          PrivilegesRequired=lowest
-          OutputDir=dist
-          OutputBaseFilename=Pata-0.3.0-win-$arch
-          UninstallDisplayIcon={app}\Pata.exe
-          Compression=lzma/fast
-          [Files]
-          Source: "$($app.DirectoryName)\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
-          [Icons]
-          Name: "{userprograms}\Pata"; Filename: "{app}\Pata.exe"
-          "@ | Set-Content installer.iss
-            & $compiler installer.iss
-          }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Pata-${{ matrix.runner }}
-          if-no-files-found: error
-          path: |
-            desktop/dist/*.exe
-            desktop/dist/*.dmg
-            desktop/dist/*.AppImage
-  stage:
-    needs: package
+  tag:
     runs-on: ubuntu-latest
-    outputs:
-      status: ${{ steps.stage.outputs.status }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: Pata-*
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: 50924403098
-          github-token: ${{ github.token }}
-          pattern: Pata-{macos,ubuntu}-*
-          path: packages
-      - id: stage
-        uses: actions/github-script@v8
+      - uses: actions/github-script@v8
         with:
           script: |
-            try {
-            const fs = require('node:fs')
-            const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex')
             const repo = context.repo
             const release_id = 491998285
-            const {data: draft} = await github.rest.repos.getRelease({...repo,release_id})
-            if (!draft.draft || !draft.prerelease || draft.tag_name !== 'pata-0.3.0-beta.1') throw Error('Rascunho inválido')
-            const files = []
-            for (const [runner,os,ext] of [['windows-2025','Windows','exe'],['windows-11-arm','Windows','exe'],['macos-15-intel','macOS','dmg'],['macos-arm64','macOS','dmg'],['ubuntu-24.04','Linux','AppImage'],['ubuntu-24.04-arm','Linux','AppImage']]) {
-              const arch = runner.includes('arm') ? 'arm64' : 'x64'
-              const dir = 'packages/Pata-' + runner
-              const matches = fs.readdirSync(dir).filter(f=>f.startsWith('Pata-0.3.0-') && f.endsWith('.'+ext))
-              if (matches.length !== 1) throw Error(JSON.stringify(fs.readdirSync(dir)))
-              if (arch === 'arm64' && !/arm64|aarch64/i.test(matches[0])) throw Error(matches[0])
-              if (arch === 'x64' && /arm64|aarch64/i.test(matches[0])) throw Error(matches[0])
-              files.push({path:dir+'/'+matches[0], name:'Pata-0.3.0-'+os+'-'+arch+'.'+ext})
-            }
-            const body = [
-              'Controle de tela, mouse e teclado pelo Texugueiro. A instalação é feita no computador e dispensa extensão de navegador.',
-              '**Beta sem assinatura de distribuição e sem atualizações automáticas.** Se o sistema exigir assinatura, aguarde a versão assinada.',
-              '| Computador | Arquivo |','|---|---|',
-              ...files.map(({name},i)=>'| '+['Windows Intel ou AMD','Windows ARM','Mac Intel','Mac Apple Silicon','Linux Intel ou AMD','Linux ARM'][i]+' | '+name+' |'),
-              '', 'Abra o Pata na bandeja. No Texugueiro local, em **Extensões → Instalar do GitHub**, importe https://github.com/luizgdemarchi/pata/tree/main/integrations/texugueiro e selecione **pata**. O agente precisa de Node.js e da mesma pasta pessoal do aplicativo.',
-              'Autorize **Tela, mouse e teclado** por dez minutos e teste na Calculadora. Use **Parar tudo** para interromper a sessão. O controle pode acessar qualquer janela visível.',
-              'O pacote para Apple Silicon foi compilado em Intel e ainda precisa de validação nativa.'
-            ]
-            await github.rest.repos.updateRelease({...repo, release_id, name:'Pata 0.3.0 beta 1 · Aplicativo para computador', body:body.join('\n'),draft:true,prerelease:true})
-            for (const {path,name} of files) {
-              const data = fs.readFileSync(path)
-              const digest = 'sha256:'+hash(data)
-              const old = draft.assets.find(a=>a.name===name)
-              const asset = old || (await github.rest.repos.uploadReleaseAsset({...repo,release_id,name,data,headers:{'content-type':'application/octet-stream','content-length':data.length}})).data
-              if (asset.digest !== digest || asset.size !== data.length) throw Error('Arquivo divergente: '+name)
-              console.log(name,digest)
-            }
-            } catch (err) {
-              core.setOutput('status', String(err.message).split('\n')[0].slice(0,180))
-              throw err
-            }
-  report:
-    if: failure()
-    needs: stage
-    name: Check ${{ needs.stage.outputs.status }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: exit 1
+            const {data:r} = await github.rest.repos.getRelease({...repo, release_id})
+            if (r.draft || !r.prerelease || r.tag_name !== 'untagged-91e24af67e588c010499' || r.assets.length !== 6 || r.target_commitish !== '33f32c20d3afc40c5f427258b5881da710c15f6a') throw Error('Release inesperada')
+            await github.rest.repos.updateRelease({...repo, release_id, tag_name:'pata-0.3.0-beta.1',target_commitish:r.target_commitish,prerelease:true,draft:false})
