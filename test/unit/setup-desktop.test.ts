@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, it } from "vitest";
 // @ts-expect-error standalone installer without type declarations
 import { target, verify, configuration } from "../../scripts/setup-desktop.mjs";
@@ -11,7 +12,13 @@ it.each([
     const pkg = target(platform, cpu);
     expect(pkg.name).toContain(`-${os}-${label}-cli.${extension}`);
     expect(pkg.sha256).toMatch(/^[a-f0-9]{64}$/);
-    expect(pkg.executable).toBe(platform === "win32" ? "cua-driver.exe" : "cua-driver");
+    const folder = pkg.name.slice(0, -extension.length - 1);
+    const paths = {
+      windows: join(folder, "cua-driver.exe"),
+      darwin: join(folder, "CuaDriver.app", "Contents", "MacOS", "cua-driver"),
+      linux: "cua-driver",
+    };
+    expect(pkg.executable).toBe(paths[os as keyof typeof paths]);
   }
 });
 
