@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR" data-temas="claro" data-tema="claro">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<title>Decisão · Pata · Rodada 1</title>
+
+
+<style data-quadro>
+/* Quadro do ratelier: moldura neutra da decisão. Tema claro fixo, pilha do sistema (design 2 e 3). */
+:root {
+  --rq-mesa: #E9EAEC;
+  --rq-listra: #F7F7F5;
+  --rq-grafite: #1D1F22;
+  --rq-pelo: #5A5E65;
+  --rq-mel: #C98A16;
+  --rq-alerta: #B42318;
+  --rq-fonte: system-ui, "Segoe UI", Roboto, sans-serif;
+  --rq-mono: ui-monospace, "Cascadia Mono", Menlo, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light; }
+body {
+  margin: 0; background: var(--rq-mesa); color: var(--rq-grafite);
+  font: 400 16px/1.5 var(--rq-fonte);
+}
+:focus-visible { outline: 2px solid var(--rq-grafite); outline-offset: 2px; }
+.pagina { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 32px; }
+.cabecalho { display: grid; gap: 8px; }
+.cabecalho .linha { margin: 0; font-size: 14px; color: var(--rq-pelo); }
+.cabecalho h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; max-width: 72ch; overflow-wrap: anywhere; }
+
+.cartoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.cartao { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--rq-grafite); border-radius: 8px; background: var(--rq-listra); overflow: hidden; }
+.cartao-topo { display: flex; gap: 12px; align-items: center; padding: 12px 16px; justify-content: space-between; background: var(--rq-listra); color: var(--rq-grafite); border-bottom: 1px solid var(--rq-grafite); }
+.cartao-topo h2 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.selo { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; background: var(--rq-mel); color: var(--rq-grafite); font-size: 14px; font-weight: 600; line-height: 1.3; }
+
+.saida-padrao { margin: 0; padding: 12px 16px; border: 1px dashed var(--rq-pelo); border-radius: 8px; color: var(--rq-pelo); font-size: 14px; }
+.saida-padrao p { margin: 0; max-width: 72ch; }
+.saida-padrao strong { font-weight: 600; }
+.instrucao { margin: 0; max-width: 72ch; }
+
+.rodadas-anteriores { display: grid; gap: 12px; }
+details[data-rodada] { background: var(--rq-listra); border: 1px solid var(--rq-grafite); border-radius: 8px; }
+details[data-rodada] > summary { display: flex; align-items: center; min-height: 44px; padding: 8px 16px; cursor: pointer; font-weight: 600; }
+details[data-rodada] > .cartoes { padding: 16px; }
+
+@media (min-width: 960px) {
+  .pagina { padding: 32px 24px 48px; }
+  .cartoes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>
+
+
+<style data-conceito="a">
+[data-cartao="a"] {
+  --cor-fundo: #FCF6E6; --cor-superficie-1: #F1E7CF; --cor-texto: #1C3027; --cor-texto-suave: #46594D;
+  --cor-borda: #817960; --cor-acao: #146342; --cor-acao-texto: #FCF6E6; --cor-marca: #146342;
+  --tipo-familia-titulo: Georgia, "Times New Roman", serif; --tipo-familia-texto: system-ui, "Segoe UI", Roboto, sans-serif;
+  --raio-m: 8px;
+}
+</style>
+<style data-conceito="b">
+[data-cartao="b"] {
+  --cor-fundo: #111F2D; --cor-superficie-1: #1B3043; --cor-texto: #FFFFFF; --cor-texto-suave: #B8D0E4;
+  --cor-borda: #8295A8; --cor-acao: #FFC343; --cor-acao-texto: #111F2D; --cor-marca: #FFC343;
+  --tipo-familia-titulo: system-ui, "Segoe UI", Roboto, sans-serif; --tipo-familia-texto: system-ui, "Segoe UI", Roboto, sans-serif;
+  --raio-m: 2px;
+}
+</style>
+<style data-conceito="c">
+[data-cartao="c"] {
+  --cor-fundo: #FFF4EF; --cor-superficie-1: #FBDDD0; --cor-texto: #361F32; --cor-texto-suave: #634756;
+  --cor-borda: #A27475; --cor-acao: #982E42; --cor-acao-texto: #FFF8F3; --cor-marca: #982E42;
+  --tipo-familia-titulo: ui-rounded, "Trebuchet MS", system-ui, sans-serif; --tipo-familia-texto: ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+  --raio-m: 16px;
+}
+</style>
+
+<style>
+/* Corpo do cartão: só var(--...) do conceito. */
+.corpo { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--cor-fundo); color: var(--cor-texto); font-family: var(--tipo-familia-texto); }
+.miniatura { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 176px; background: var(--cor-superficie-1); border: 1px solid var(--cor-borda); border-radius: var(--raio-m); }
+.miniatura .faixa { display: block; height: 8px; width: 40%; background: var(--cor-marca); border-radius: 4px; }
+.miniatura .manchete { margin: 0; font: 600 20px/1.2 var(--tipo-familia-titulo); overflow-wrap: anywhere; }
+.miniatura .apoio { margin: 0; font-size: 14px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
+.miniatura .acao { align-self: flex-start; max-width: 100%; padding: 8px 16px; border-radius: var(--raio-m); background: var(--cor-acao); color: var(--cor-acao-texto); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.campo { margin: 0; display: grid; gap: 4px; }
+.campo h3 { margin: 0; font-size: 14px; line-height: 1.3; font-weight: 600; color: var(--cor-texto-suave); }
+.campo [data-campo] { margin: 0; max-width: 72ch; overflow-wrap: anywhere; }
+.amostras { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 0; padding: 0; list-style: none; }
+.amostras li { display: inline-flex; align-items: center; gap: 8px; font: 14px/1.3 ui-monospace, "Cascadia Mono", Menlo, monospace; }
+.amostras .amostra { width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--cor-borda); }
+.amostras .amostra[data-t="fundo"] { background: var(--cor-fundo); }
+.amostras .amostra[data-t="superficie"] { background: var(--cor-superficie-1); }
+.amostras .amostra[data-t="texto"] { background: var(--cor-texto); }
+.amostras .amostra[data-t="acao"] { background: var(--cor-acao); }
+.tipo-amostra { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tipo-amostra .aa { font: 600 28px/1.1 var(--tipo-familia-titulo); }
+</style>
+</head>
+<body>
+<div class="pagina">
+
+  <header class="cabecalho">
+    <p class="linha">ratelier · Pata · Rodada 1</p>
+    <h1>Quais conceitos seguem para a prancha?</h1>
+  </header>
+
+  
+  <section data-rodada="1" aria-label="Rodada 1">
+    <div class="cartoes">
+
+      <article class="cartao" data-cartao="a" data-conceito="a" data-recomendado>
+        <header class="cartao-topo" data-quadro>
+          <h2>A · Rastro</h2>
+          <span class="selo" role="img" aria-label="Recomendação do agente">★ Recomendação</span>
+        </header>
+        <div class="corpo">
+          <div class="miniatura" data-campo="primeira-tela">
+            <span class="faixa"></span>
+            <p class="manchete">Pata em ação</p>
+            <p class="apoio">Calculadora · Acesso por 10 minutos</p>
+            <span class="acao">Parar agora</span>
+          </div>
+          <div class="campo"><h3>Tese</h3><p data-campo="tese">Uma pegada indica quem está usando o computador. O tempo restante fica à vista.</p></div>
+          <div class="campo"><h3>Mundo e materiais</h3><p data-campo="mundo">Carimbo de trilha, papel creme e tinta de pinho.</p></div>
+          <div class="campo"><h3>Paleta</h3>
+            <ul class="amostras" data-campo="paleta">
+              <li><span class="amostra" data-t="fundo"></span>#FCF6E6</li><li><span class="amostra" data-t="superficie"></span>#F1E7CF</li>
+              <li><span class="amostra" data-t="texto"></span>#1C3027</li><li><span class="amostra" data-t="acao"></span>#146342</li>
+            </ul>
+          </div>
+          <div class="campo"><h3>Tipo</h3><p class="tipo-amostra" data-campo="tipo"><span class="aa" aria-hidden="true">Aa</span><span>Georgia nos títulos e fonte do sistema nos comandos.</span></p></div>
+          <div class="campo"><h3>Assinatura</h3><p data-campo="assinatura">Três dedos e uma almofada formam a pegada do texugo.</p></div>
+          <div class="campo"><h3>Risco</h3><p data-campo="risco">O detalhe da pegada pode sumir na bandeja.</p></div>
+        </div>
+      </article>
+
+      <article class="cartao" data-cartao="b" data-conceito="b">
+        <header class="cartao-topo" data-quadro>
+          <h2>B · Comando</h2>
+        </header>
+        <div class="corpo">
+          <div class="miniatura" data-campo="primeira-tela">
+            <span class="faixa"></span>
+            <p class="manchete">Controle ativo</p>
+            <p class="apoio">PC do escritório · 1 sessão</p>
+            <span class="acao">Interromper</span>
+          </div>
+          <div class="campo"><h3>Tese</h3><p data-campo="tese">Um interruptor de painel indica o estado da sessão e concentra a ação de parar.</p></div>
+          <div class="campo"><h3>Mundo e materiais</h3><p data-campo="mundo">Chaves mecânicas, metal azulado e luz âmbar.</p></div>
+          <div class="campo"><h3>Paleta</h3>
+            <ul class="amostras" data-campo="paleta">
+              <li><span class="amostra" data-t="fundo"></span>#111F2D</li><li><span class="amostra" data-t="superficie"></span>#1B3043</li>
+              <li><span class="amostra" data-t="texto"></span>#FFFFFF</li><li><span class="amostra" data-t="acao"></span>#FFC343</li>
+            </ul>
+          </div>
+          <div class="campo"><h3>Tipo</h3><p class="tipo-amostra" data-campo="tipo"><span class="aa" aria-hidden="true">Aa</span><span>Fonte do sistema em dois pesos e números alinhados.</span></p></div>
+          <div class="campo"><h3>Assinatura</h3><p data-campo="assinatura">Dois traços de pausa no recorte de uma tecla.</p></div>
+          <div class="campo"><h3>Risco</h3><p data-campo="risco">O painel escuro pode parecer técnico demais.</p></div>
+        </div>
+      </article>
+
+      <article class="cartao" data-cartao="c" data-conceito="c">
+        <header class="cartao-topo" data-quadro>
+          <h2>C · Companhia</h2>
+        </header>
+        <div class="corpo">
+          <div class="miniatura" data-campo="primeira-tela">
+            <span class="faixa"></span>
+            <p class="manchete">Posso clicar?</p>
+            <p class="apoio">Pata pede acesso ao mouse desta sessão.</p>
+            <span class="acao">Permitir uma vez</span>
+          </div>
+          <div class="campo"><h3>Tese</h3><p data-campo="tese">Cada autorização aparece como um pedido curto, próximo da linguagem da conversa.</p></div>
+          <div class="campo"><h3>Mundo e materiais</h3><p data-campo="mundo">Adesivos de papel, contorno arredondado e tinta de amora.</p></div>
+          <div class="campo"><h3>Paleta</h3>
+            <ul class="amostras" data-campo="paleta">
+              <li><span class="amostra" data-t="fundo"></span>#FFF4EF</li><li><span class="amostra" data-t="superficie"></span>#FBDDD0</li>
+              <li><span class="amostra" data-t="texto"></span>#361F32</li><li><span class="amostra" data-t="acao"></span>#982E42</li>
+            </ul>
+          </div>
+          <div class="campo"><h3>Tipo</h3><p class="tipo-amostra" data-campo="tipo"><span class="aa" aria-hidden="true">Aa</span><span>Trebuchet MS nos títulos e fonte do sistema no texto.</span></p></div>
+          <div class="campo"><h3>Assinatura</h3><p data-campo="assinatura">Uma mão pequena em gesto de espera.</p></div>
+          <div class="campo"><h3>Risco</h3><p data-campo="risco">Um tom muito informal pode diminuir a percepção do risco.</p></div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <aside data-saida-padrao class="saida-padrao" data-quadro aria-label="Saída padrão">
+    <p><strong>Saída padrão</strong> · Aplicativo de bandeja feito com capricho</p>
+  </aside>
+
+  <p class="instrucao" data-quadro>Responda nas duas perguntas do chat: quais seguem para a prancha, ou se prefere outra rodada (mais ousada · mais segura).</p>
+
+  <div class="rodadas-anteriores" data-quadro>
+    
+  </div>
+
+</div>
+</body>
+</html>

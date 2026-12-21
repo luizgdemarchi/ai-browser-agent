@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { machine, homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +60,13 @@ async function setup() {
   if (!existsSync(driver)) throw new Error("Executável ausente no pacote.");
   if (process.platform !== "win32") chmodSync(driver, 0o755);
   execFileSync(driver, ["--version"], { timeout: 15000, stdio: "inherit" });
+  if (process.argv.includes("--stage")) {
+    const stage = fileURLToPath(new URL("../desktop/driver", import.meta.url));
+    if (existsSync(stage)) throw new Error("Diretório de staging já existe.");
+    cpSync(dir, stage, { recursive: true, verbatimSymlinks: true, filter: file => file !== archive });
+    writeFileSync(join(stage, "entry.txt"), executable);
+    return;
+  }
   const config = join(dir, "mcp.json");
   writeFileSync(config, JSON.stringify(configuration(driver), null, 2) + "\n", { mode: 0o600 });
   console.log("Importe esta configuração no cliente MCP local:", config);

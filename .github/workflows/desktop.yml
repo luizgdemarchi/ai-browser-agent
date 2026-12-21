@@ -7,6 +7,8 @@ on:
       - '.github/workflows/desktop.yml'
       - 'scripts/setup-desktop.mjs'
       - 'scripts/desktop-packages.json'
+      - 'desktop/**'
+      - 'test/e2e/desktop.py'
 permissions:
   contents: read
 
@@ -17,7 +19,7 @@ jobs:
       matrix:
         runner: [windows-2025, windows-11-arm, macos-15-intel, macos-15, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,4 +27,35 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node scripts/setup-desktop.mjs
+      - run: node scripts/setup-desktop.mjs --stage
+      - run: node desktop/probe.cjs
+      - run: npm ci --prefix desktop --ignore-scripts
+      - name: Package desktop application
+        working-directory: desktop
+        run: npx --no-install electron-builder --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pata-${{ matrix.runner }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+
+  graphical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y xvfb python3-tk python3-pil python3-pynput
+      - run: xvfb-run -a /usr/bin/python3 test/e2e/desktop.py
+        env:
+          AI_BROWSER_PYTHON: /usr/bin/python3

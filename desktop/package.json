@@ -1,0 +1,25 @@
+{
+  "name": "pata-desktop",
+  "version": "0.3.0",
+  "description": "Controle da sessão local do Pata",
+  "author": "Luiz Gabriel De Marchi Nascimento",
+  "main": "main.cjs",
+  "private": true,
+  "dependencies": {"electron-updater":"^6.6.2"},
+  "devDependencies": {"electron":"44.11.1","electron-builder":"^26.0.12"},
+  "build": {
+    "appId":"com.luizgdemarchi.pata",
+    "productName":"Pata",
+    "files":["*.cjs","package.json"],
+    "extraResources":[
+      {"from":"../src/extension/icons","to":"icons"},
+      {"from":"../plugin","to":"plugin"},
+      {"from":"driver","to":"driver"}
+    ],
+    "publish":{"provider":"github","owner":"luizgdemarchi","repo":"ai-browser-agent"},
+    "artifactName":"Pata-${version}-${os}-${arch}.${ext}",
+    "win":{"target":"nsis"},
+    "mac":{"target":["dmg","zip"],"category":"public.app-category.productivity"},
+    "linux":{"target":"AppImage","category":"Utility"}
+  }
+}
