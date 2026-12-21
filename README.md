@@ -10,7 +10,16 @@ já conectadas em cada um.
 O nome de instalação continua sendo `ai-browser-agent`. Se você já usa a
 extensão, o novo nome preserva o pareamento dos seus perfis.
 
-## Instalar o controle nativo do computador
+## Pata na bandeja do sistema
+
+Siga o [guia do Texugueiro](docs/pata.md) para instalar o aplicativo, autorizar
+o PC ou o Chrome por dez minutos e usar **Parar tudo**. O acesso remoto requer
+SSH com chave restrita e autorização na bandeja do PC.
+
+As alternativas abaixo iniciam servidores independentes. A bandeja não interrompe
+esses processos. Use apenas uma integração para o mesmo computador.
+
+## Instalar o controle nativo diretamente
 
 No PC que será controlado, use Node.js 24 da arquitetura do sistema e execute na raiz
 do projeto (sem precisar de npm install ou Python):
@@ -315,12 +324,12 @@ Depois de mexer em `src/server` ou `src/shared`, rode `npm run build` e commite 
 
 ## Publicar uma versão
 
-1. Troque a versão em `src/shared/version.ts`, `package.json`,
-   `src/extension/manifest.json`, `.claude-plugin/plugin.json` e `.codex-plugin/plugin.json`.
-   O `npm test` aponta os que ficarem diferentes de `src/shared/version.ts`.
-2. `npm run build`, `npm test` e commit.
-3. `git tag vX.Y.Z` e `git push origin vX.Y.Z`. O workflow `release` roda os testes,
-   empacota a extensão e publica o Release com o `.zip`.
+1. Atualize a versão em `src/shared/version.ts`, nos manifestos listados em
+   `test/unit/version.test.ts` e nos dois arquivos de lock.
+2. Rode `npm run build` e `npm test`, registre o bundle atualizado e confira a matriz nativa.
+3. Prepare os [certificados de distribuição](docs/pata.md#distribuição). Uma tag
+   `vX.Y.Z` dispara o fluxo de lançamento com os instaladores, os metadados de
+   atualização por arquitetura e o ZIP da extensão.
 
 Os hosts guardam o plugin em cache pela versão: conteúdo novo com a mesma versão não chega
 a quem já instalou.

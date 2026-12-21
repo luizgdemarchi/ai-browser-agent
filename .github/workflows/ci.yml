@@ -26,3 +26,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pata-Chrome
+          path: dist/extension/
+          if-no-files-found: error
