@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pata",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Lets local AI agents (Claude Code, Codex) control this browser through a local MCP server.",
   "minimum_chrome_version": "116",
   "permissions": [

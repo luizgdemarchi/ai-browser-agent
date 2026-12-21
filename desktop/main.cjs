@@ -54,6 +54,8 @@ function updates() {
   }
   updater = require("electron-updater").autoUpdater;
   updater.channel = "latest-" + process.arch;
+  updater.allowDowngrade = false;
+  updater.allowPrerelease = false;
   updater.autoInstallOnAppQuit = false;
   updater.on("error", () => { updateState = "Erro ao atualizar · Tentar de novo"; menu(); });
   updater.on("update-downloaded", () => {
@@ -71,7 +73,7 @@ async function start() {
   fs.accessSync(driver);
   tray = new Tray(join(resources, "icons", "icon-32.png"));
   control = broker({ root, changed: menu, commands: {
-    desktop: [driver, ["mcp"], process.env],
+    desktop: [driver, ["mcp", "--direct"], process.env],
     chrome: [process.execPath, [join(resources, "plugin", "server.mjs")],
       { ...process.env, ELECTRON_RUN_AS_NODE: "1", AI_BROWSER_DESKTOP: "0" }],
   } });

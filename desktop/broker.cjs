@@ -11,6 +11,8 @@ function broker({ root, commands, changed = () => {}, now = Date.now }) {
   const audit = join(root, "history.json");
   const grants = new Map();
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  // Unix socket paths are limited to 104 bytes on macOS. mkdtemp creates a private directory.
+  const sockets = process.platform === "win32" ? null : fs.mkdtempSync("/tmp/pata-");
   let history = [];
   try { history = JSON.parse(fs.readFileSync(audit, "utf8")).slice(-100); } catch {}
   function log(event) {
@@ -84,7 +86,7 @@ function broker({ root, commands, changed = () => {}, now = Date.now }) {
     const endpoints = { local: {}, remote: {} };
     for (const source of Object.keys(endpoints)) for (const channel of Object.keys(commands)) {
       const id = randomUUID();
-      const path = process.platform === "win32" ? "\\\\.\\pipe\\pata-" + id : join(root, id + ".sock");
+      const path = process.platform === "win32" ? "\\\\.\\pipe\\pata-" + id : join(sockets, id + ".sock");
       const server = createServer(s => session(s, source + "/" + channel, channel));
       servers.push(server);
       await new Promise((resolve, reject) => server.once("error", reject).listen(path, resolve));
@@ -101,6 +103,7 @@ function broker({ root, commands, changed = () => {}, now = Date.now }) {
     clearInterval(timer);
     stop();
     for (const s of servers) s.close();
+    if (sockets) fs.rmSync(sockets, { recursive: true, force: true });
     fs.rmSync(file, { force: true });
   } };
 }

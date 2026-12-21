@@ -5,7 +5,7 @@ const readline = require("node:readline");
 const { spawn } = require("node:child_process");
 const dir = join(__dirname, "driver");
 const driver = join(dir, fs.readFileSync(join(dir, "entry.txt"), "utf8").trim());
-const child = spawn(driver, ["mcp"], { stdio: ["pipe", "pipe", "inherit"] });
+const child = spawn(driver, ["mcp", "--direct"], { stdio: ["pipe", "pipe", "inherit"] });
 const send = (method, id, params) => child.stdin.write(JSON.stringify({ jsonrpc:"2.0", method, id, params })+"\n");
 process.exitCode = 1;
 const deadline = setTimeout(() => child.kill(), 30000);
