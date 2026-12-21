@@ -9,6 +9,8 @@ permissions:
 jobs:
   stage:
     runs-on: ubuntu-latest
+    outputs:
+      status: ${{ steps.stage.outputs.status }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -16,9 +18,11 @@ jobs:
           github-token: ${{ github.token }}
           pattern: Pata-*
           path: packages
-      - uses: actions/github-script@v8
+      - id: stage
+        uses: actions/github-script@v8
         with:
           script: |
+            try {
             const fs = require('node:fs')
             const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex')
             const repo = context.repo
@@ -31,8 +35,10 @@ jobs:
             for (const [runner,os,ext] of [['windows-2025','Windows','exe'],['windows-11-arm','Windows','exe'],['macos-15-intel','macOS','dmg'],['macos-arm64','macOS','dmg'],['ubuntu-24.04','Linux','AppImage'],['ubuntu-24.04-arm','Linux','AppImage']]) {
               const arch = runner.includes('arm') ? 'arm64' : 'x64'
               const dir = 'packages/Pata-' + runner
-              const matches = fs.readdirSync(dir).filter(f=>f.startsWith('Pata-0.3.0-') && f.endsWith('-'+arch+'.'+ext))
+              const matches = fs.readdirSync(dir).filter(f=>f.startsWith('Pata-0.3.0-') && f.endsWith('.'+ext))
               if (matches.length !== 1) throw Error(JSON.stringify(fs.readdirSync(dir)))
+              if (arch === 'arm64' && !/arm64|aarch64/i.test(matches[0])) throw Error(matches[0])
+              if (arch === 'x64' && /arm64|aarch64/i.test(matches[0])) throw Error(matches[0])
               files.push({path:dir+'/'+matches[0], name:'Pata-0.3.0-'+os+'-'+arch+'.'+ext})
             }
             const body = [
@@ -53,3 +59,14 @@ jobs:
               if (asset.digest !== digest || asset.size !== data.length) throw Error('Arquivo divergente: '+name)
               console.log(name,digest)
             }
+            } catch (err) {
+              core.setOutput('status', String(err.message).split('\n')[0].slice(0,180))
+              throw err
+            }
+  report:
+    if: failure()
+    needs: stage
+    name: Check ${{ needs.stage.outputs.status }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
