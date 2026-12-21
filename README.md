@@ -8,7 +8,36 @@ logadas, sem Playwright.
 Claude Code / Codex ──MCP (stdio)──► servidor local (Node) ──WebSocket 127.0.0.1──► extensão ──► páginas
 ```
 
-## Controle do computador
+## Instalar o controle nativo do computador
+
+No PC que será controlado, use Node.js 24 da arquitetura do sistema e execute na raiz
+do projeto (sem precisar de npm install ou Python):
+
+```sh
+node scripts/setup-desktop.mjs --check
+node scripts/setup-desktop.mjs
+```
+
+O primeiro comando mostra o pacote. O segundo baixa o
+[Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.82.1)
+(pré-lançamento), verifica o SHA-256, extrai com `tar`, executa `--version` e
+mostra o caminho do novo `mcp.json`. Cada instalação fica em uma pasta própria.
+Importe os dois servidores no cliente MCP local, substituindo o registro anterior
+do plugin. Mantenha o projeto no mesmo caminho. Reinicie o cliente.
+
+| Sistema | Pacotes nativos | Preparação |
+| --- | --- | --- |
+| Windows 10/11 | x64 e ARM64 | Use uma sessão interativa com tar.exe disponível. |
+| macOS 14+ | Intel e Apple Silicon | Autorize Acessibilidade e Gravação de Tela quando solicitado. |
+| Linux | x64 e ARM64 | Use uma sessão gráfica. Em Wayland o compositor pode limitar captura e entrada. |
+
+A disponibilidade dos pacotes não garante todas as ações em cada aplicativo.
+Teste primeiro na Calculadora. O instalador não abre acesso remoto ao seu PC.
+O driver pode interagir com janelas sem pedir confirmação para cada ação.
+Para interromper o controle nativo, desative o servidor `ai-desktop` no cliente MCP
+e encerre a sessão do driver. O botão da extensão só controla o navegador.
+
+## Controle do computador com Python
 
 O servidor MCP oferece **controle da tela por padrão** na máquina em que roda.
 Para usar, instale Python 3 e execute `python3 -m pip install Pillow pynput`
