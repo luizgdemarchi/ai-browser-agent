@@ -40,7 +40,9 @@ export function configuration(driver) {
 }
 
 async function setup() {
-  const cpu = machine().toLowerCase();
+  const cross = process.platform === "darwin" && process.argv.includes("--stage") &&
+    process.env.PATA_CROSS_MAC_ARM64 === "true";
+  const cpu = cross ? "arm64" : machine().toLowerCase();
   const { name, sha256, executable } = target(process.platform,
     ["aarch64", "arm64"].includes(cpu) ? "arm64" : ["amd64", "x86_64"].includes(cpu) ? "x64" : cpu);
   console.log("Pacote selecionado:", name);
@@ -59,7 +61,8 @@ async function setup() {
   const driver = join(dir, executable);
   if (!existsSync(driver)) throw new Error("Executável ausente no pacote.");
   if (process.platform !== "win32") chmodSync(driver, 0o755);
-  execFileSync(driver, ["--version"], { timeout: 15000, stdio: "inherit" });
+  if (cross) execFileSync("lipo", [driver, "-verify_arch", "arm64"]);
+  else execFileSync(driver, ["--version"], { timeout: 15000, stdio: "inherit" });
   if (process.argv.includes("--stage")) {
     const stage = fileURLToPath(new URL("../desktop/driver", import.meta.url));
     if (existsSync(stage)) throw new Error("Diretório de staging já existe.");
