@@ -7,18 +7,24 @@ import { createBridge } from "./bridge.js";
 import { loadConfig } from "./config.js";
 import { registerTools } from "./tools.js";
 
-const config = loadConfig();
-const bridge = createBridge({ port: config.port, token: config.token, extensionId: EXTENSION_ID });
-
-const server = new McpServer({ name: "ai-browser-agent", version: VERSION });
-registerTools(server, bridge.send);
+const desktopOnly = process.argv.includes("--desktop-only");
+const server = new McpServer({ name: desktopOnly ? "ai-desktop" : "ai-browser-agent", version: VERSION });
 registerDesktop(server);
 
+function setupBrowser() {
+  const config = loadConfig();
+  const bridge = createBridge({ port: config.port, token: config.token, extensionId: EXTENSION_ID });
+  registerTools(server, bridge.send);
+  process.stderr.write(`[ai-browser] Token file: ${config.home}/token\n`);
+  return bridge;
+}
+
+const bridge = desktopOnly ? undefined : setupBrowser();
 let shuttingDown = false;
 async function shutdown(): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
-  await bridge.close().catch(() => {});
+  await bridge?.close().catch(() => {});
   process.exit(0);
 }
 process.on("SIGINT", shutdown);
@@ -26,5 +32,4 @@ process.on("SIGTERM", shutdown);
 process.stdin.on("close", shutdown);
 
 await server.connect(new StdioServerTransport());
-process.stderr.write(`[ai-browser] MCP server ready. Token file: ${config.home}/token\n`);
-void bridge.start();
+void bridge?.start();
