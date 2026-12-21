@@ -15,7 +15,11 @@ export function target(platform, cpu) {
   const win = platform === "win32";
   const name = `cua-driver-rs-${version}-${win ? "windows" : platform}-${cpu === "x64" ? "x86_64" : cpu}-cli.${win ? "zip" : "tar.gz"}`;
   if (!packages[name]) throw new Error("Pacote sem hash de referência.");
-  return { name, sha256: packages[name], executable: win ? "cua-driver.exe" : "cua-driver" };
+  const folder = name.replace(/\.(zip|tar\.gz)$/, "");
+  const executable = win ? join(folder, "cua-driver.exe")
+    : platform === "darwin" ? join(folder, "CuaDriver.app", "Contents", "MacOS", "cua-driver")
+    : "cua-driver";
+  return { name, sha256: packages[name], executable };
 }
 
 export function verify(bytes, expected) {
