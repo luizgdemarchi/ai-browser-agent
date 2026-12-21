@@ -1,0 +1,55 @@
+name: Pata desktop beta 1
+on:
+  push:
+    branches: [dist/pata-030-beta1]
+    paths: [.github/workflows/pata-beta.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50857821479
+          github-token: ${{ github.token }}
+          pattern: Pata-*
+          path: packages
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('node:fs')
+            const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex')
+            const repo = context.repo
+            const {data: run} = await github.rest.actions.getWorkflowRun({...repo, run_id: 50857821479})
+            if (run.head_sha !== '9392ccd73af1bd4c248eaaa01f5295a48ef84a1b' || run.conclusion !== 'success') throw Error('Origem inválida')
+            const release_id = 491998285
+            const {data: draft} = await github.rest.repos.getRelease({...repo,release_id})
+            if (!draft.draft || !draft.prerelease || draft.tag_name !== 'pata-0.3.0-beta.1') throw Error('Rascunho inválido')
+            const files = []
+            for (const [runner,os,ext] of [['windows-2025','Windows','exe'],['windows-11-arm','Windows','exe'],['macos-15-intel','macOS','dmg'],['macos-arm64','macOS','dmg'],['ubuntu-24.04','Linux','AppImage'],['ubuntu-24.04-arm','Linux','AppImage']]) {
+              const arch = runner.includes('arm') ? 'arm64' : 'x64'
+              const dir = 'packages/Pata-' + runner
+              const matches = fs.readdirSync(dir).filter(f=>f.startsWith('Pata-0.3.0-') && f.endsWith('-'+arch+'.'+ext))
+              if (matches.length !== 1) throw Error(JSON.stringify(fs.readdirSync(dir)))
+              files.push({path:dir+'/'+matches[0], name:'Pata-0.3.0-'+os+'-'+arch+'.'+ext})
+            }
+            const body = [
+              'Controle de tela, mouse e teclado pelo Texugueiro. A instalação é feita no computador e dispensa extensão de navegador.',
+              '**Beta sem assinatura de distribuição e sem atualizações automáticas.** Se o sistema exigir assinatura, aguarde a versão assinada.',
+              '| Computador | Arquivo |','|---|---|',
+              ...files.map(({name},i)=>'| '+['Windows Intel ou AMD','Windows ARM','Mac Intel','Mac Apple Silicon','Linux Intel ou AMD','Linux ARM'][i]+' | '+name+' |'),
+              '', 'Abra o Pata na bandeja. No Texugueiro local, em **Extensões → Instalar do GitHub**, importe https://github.com/luizgdemarchi/pata/tree/main/integrations/texugueiro e selecione **pata**. O agente precisa de Node.js e da mesma pasta pessoal do aplicativo.',
+              'Autorize **Tela, mouse e teclado** por dez minutos e teste na Calculadora. Use **Parar tudo** para interromper a sessão. O controle pode acessar qualquer janela visível.',
+              'O pacote para Apple Silicon foi compilado em Intel e ainda precisa de validação nativa.'
+            ]
+            await github.rest.repos.updateRelease({...repo, release_id, name:'Pata 0.3.0 beta 1 · Aplicativo para computador', body:body.join('\n'),draft:true,prerelease:true})
+            for (const {path,name} of files) {
+              const data = fs.readFileSync(path)
+              const digest = 'sha256:'+hash(data)
+              const old = draft.assets.find(a=>a.name===name)
+              const asset = old || (await github.rest.repos.uploadReleaseAsset({...repo,release_id,name,data,headers:{'content-type':'application/octet-stream','content-length':data.length}})).data
+              if (asset.digest !== digest || asset.size !== data.length) throw Error('Arquivo divergente: '+name)
+              console.log(name,digest)
+            }
