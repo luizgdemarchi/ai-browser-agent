@@ -2,337 +2,172 @@
 
 **As mãos da sua IA.**
 
-Com o Pata, você pode pedir ao Claude Code, ao Codex ou a outro cliente MCP
-que abra aplicativos, use o mouse e o teclado e confira o resultado na tela.
-A extensão do Chrome permite alternar entre perfis pareados e usar as contas
-já conectadas em cada um.
+Peça ao agente para abrir um aplicativo, usar o mouse e o teclado ou trabalhar em um perfil específico do Chrome. No Texugueiro, você libera o acesso pela bandeja do sistema por dez minutos e pode interromper a sessão a qualquer momento.
 
-O nome de instalação continua sendo `ai-browser-agent`. Se você já usa a
-extensão, o novo nome preserva o pareamento dos seus perfis.
+[Guia de instalação](docs/pata.md) · [Acesso remoto por SSH](docs/pata.md#usar-a-partir-de-outra-máquina) · [Versões publicadas](https://github.com/luizgdemarchi/ai-browser-agent/releases)
 
-## Pata na bandeja do sistema
+> **Pata 0.3.0 está em testes.** Os instaladores experimentais ainda não têm assinatura de distribuição e vêm com atualizações automáticas desativadas. A versão publicada 0.2.2 é anterior ao aplicativo de bandeja.
 
-Siga o [guia do Texugueiro](docs/pata.md) para instalar o aplicativo, autorizar
-o PC ou o Chrome por dez minutos e usar **Parar tudo**. O acesso remoto requer
-SSH com chave restrita e autorização na bandeja do PC.
+## Escolha o acesso
 
-As alternativas abaixo iniciam servidores independentes. A bandeja não interrompe
-esses processos. Use apenas uma integração para o mesmo computador.
-
-## Instalar o controle nativo diretamente
-
-No PC que será controlado, use Node.js 24 da arquitetura do sistema e execute na raiz
-do projeto (sem precisar de npm install ou Python):
-
-```sh
-node scripts/setup-desktop.mjs --check
-node scripts/setup-desktop.mjs
-```
-
-O primeiro comando mostra o pacote. O segundo baixa o
-[Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.82.1)
-(pré-lançamento), verifica o SHA-256, extrai com `tar`, executa `--version` e
-mostra o caminho do novo `mcp.json`. Cada instalação fica em uma pasta própria.
-Importe os dois servidores no cliente MCP local, substituindo o registro anterior
-do plugin. Mantenha o projeto no mesmo caminho. Reinicie o cliente.
-
-| Sistema | Pacotes nativos | Preparação |
+| Quero… | Libere na bandeja | O que o agente pode fazer |
 | --- | --- | --- |
-| Windows 10/11 | x64 e ARM64 | Use uma sessão interativa com tar.exe disponível. |
-| macOS 14+ | Intel e Apple Silicon | Autorize Acessibilidade e Gravação de Tela quando solicitado. |
-| Linux | x64 e ARM64 | Use uma sessão gráfica. Em Wayland o compositor pode limitar captura e entrada. |
+| Usar um aplicativo no meu computador | **Tela, mouse e teclado** | Ver a tela, clicar e digitar na sessão gráfica, inclusive em janelas do navegador. |
+| Trabalhar em um perfil do Chrome | **Perfis do Chrome** | Usar os logins desse perfil nas abas que o agente criou na sessão. |
+| Controlar outro computador | **SSH · Controle do computador** ou **SSH · Perfis do Chrome** | Usar o canal autorizado na máquina de destino, com uma chave SSH restrita. |
 
-A disponibilidade dos pacotes não garante todas as ações em cada aplicativo.
-Teste primeiro na Calculadora. O instalador não abre acesso remoto ao seu PC.
-O driver pode interagir com janelas sem pedir confirmação para cada ação.
-Para interromper o controle nativo, desative o servidor `ai-desktop` no cliente MCP
-e encerre a sessão do driver. O botão da extensão só controla o navegador.
+Para trabalhar apenas no navegador, deixe o controle da tela desligado. A lista de domínios bloqueados da extensão vale somente para as ferramentas do Chrome. O acesso à tela também permite ver informações privadas de outros aplicativos.
 
-## Controle do computador com Python
+## Primeiro teste no Texugueiro
 
-O servidor MCP oferece **controle da tela por padrão** na máquina em que roda.
-Para usar, instale Python 3 e execute `python3 -m pip install Pillow pynput`
-(no Windows, use `python -m pip install Pillow pynput`). Se usar um ambiente
-virtual, defina `AI_BROWSER_PYTHON` com o caminho do executável Python no servidor MCP.
-Use uma sessão gráfica desbloqueada, com X11 no Linux. No macOS, autorize
-Gravação de Tela e Acessibilidade. Reinicie o cliente após mudar a configuração.
+1. Baixe o [instalador experimental](https://github.com/luizgdemarchi/ai-browser-agent/actions/runs/50857821479) em **Artifacts**. Escolha a arquitetura do computador e extraia o ZIP. Se o sistema exigir uma assinatura, aguarde a versão assinada.
+2. Abra o Pata na sessão gráfica que deseja controlar. Confira se o ícone aparece na bandeja ou na barra de menus.
+3. Em **Extensões** do Texugueiro, importe o [plugin local do Pata](integrations/texugueiro). O Texugueiro precisa encontrar o comando `node` e usar a mesma pasta pessoal do aplicativo. O projeto foi testado com Node.js 24.
+4. Na bandeja, marque **Tela, mouse e teclado** e confirme o acesso. Abra uma conversa e faça o pedido abaixo.
 
-- `desktop_screen` captura a tela quando solicitado. A imagem pode incluir dados privados.
-- `desktop_input` move o mouse, clica, rola, digita e envia atalhos à sessão ativa.
-  Exemplo de pedido — “Abra o editor de texto e digite uma nota sem salvar”.
-- Para usar vários perfis do Chrome, pareie cada um como descrito abaixo.
-  A seleção de perfil da extensão não altera a janela em foco nem troca o usuário do sistema.
+> Abra a Calculadora, faça 6 × 7 e leia o resultado na tela.
 
-**Desligar a extensão e bloquear domínios não restringe o desktop.** Para remover
-as duas ferramentas, defina `AI_BROWSER_DESKTOP=0` no ambiente do servidor e reinicie.
-O navegador continua funcionando sem Python.
+Confira se a Calculadora mostra **42**. Em seguida, selecione **Parar tudo**. Se o atalho aparecer no menu, também pode usar **Ctrl+Shift+F12** ou **⌘+Shift+F12** no Mac.
 
-### Usar só o desktop ou integrar um driver nativo
+A permissão vale para todos os clientes conectados ao canal escolhido. **Parar tudo** encerra as conexões gerenciadas pela bandeja. Ações já executadas permanecem feitas. Desative servidores de automação independentes se quiser controlar todo o acesso por esse menu.
 
-Execute o servidor na sessão gráfica do PC que deseja controlar. Um cliente MCP
-remoto precisa de uma conexão autorizada até essa máquina. Executar o servidor
-numa máquina remota controla a sessão de lá.
+| Sistema | Arquivo | Antes do teste |
+| --- | --- | --- |
+| Windows x64 ou ARM64 | `.exe` | Abra o Pata na sessão do usuário que vai acompanhar o teste. |
+| macOS Intel ou Apple Silicon | `.dmg` | Confira as permissões de Acessibilidade e Gravação de Tela. |
+| Linux x64 ou ARM64 | `.AppImage` | Permita a execução do arquivo e habilite a bandeja. Wayland pode limitar capturas, entrada e atalhos. |
 
-- **Só desktop local** — configure o cliente MCP para executar
-  `node /caminho/absoluto/plugin/server.mjs --desktop-only`. Esse modo usa
-  Pillow e pynput, dispensa o Chrome e não abre porta nem cria token de pareamento.
-- **Aplicativos nativos e perfis do Chrome** — instale o
-  [Cua Driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) no PC e
-  use [a configuração MCP de exemplo](examples/cua.mcp.json) no lugar do registro
-  padrão. Ajuste o caminho de `plugin/server.mjs` para absoluto. O driver recebe
-  as tarefas de desktop e a extensão mantém o controle dos perfis pareados.
-  O exemplo desliga a entrada por Python e não concede ao driver conexão direta
-  a perfis Chromium existentes. O driver ainda pode interagir com janelas visíveis.
-  O modo padrão do driver permite automação sem pedir confirmação a cada ação.
+O pacote para Apple Silicon foi gerado em um Mac Intel. A execução em hardware Apple Silicon ainda precisa de validação.
 
-Para testar, abra a Calculadora, peça para calcular 6 × 7 e confira se o agente
-consegue ler 42 na janela certa. Antes de digitar, confira a janela e a conta.
+## Usar dois perfis do Chrome
 
-## Aviso de segurança
+Imagine que o Chrome já está conectado às contas pessoal e profissional. Para abrir uma página na conta profissional, pareie os dois perfis uma vez e escolha o código correspondente em cada conversa.
 
-- A IA age na sua sessão real: e-mail, banco, redes sociais, tudo em que você está logado.
-- A extensão começa **desligada**. Ligue pelo popup só quando for usar, e desligue depois.
-  Desligada, ela recusa todos os comandos.
-- Coloque na **lista de domínios bloqueados** (Opções) os sites em que a IA nunca deve
-  mexer, como o do seu banco. Vale para o domínio e todos os subdomínios.
-- Enquanto a IA clica ou digita, o Chrome mostra uma faixa avisando que a extensão está
-  depurando o navegador. É esperado: as ações usam `chrome.debugger` para virar entrada real
-  de mouse e teclado. A exceção é a escolha de opção em `<select>`, feita por script (o
-  evento `change` não tem `isTrusted`).
-- Só a extensão com o ID fixo deste projeto e com o token de pareamento consegue se conectar
-  ao servidor. Páginas web não conseguem.
-- O `read_page` nunca devolve o conteúdo de campos de senha: um campo preenchido aparece
-  como `••••`.
-- Só os diálogos JavaScript abertos por uma ação da IA são tratados: `alert` recebe OK,
-  "sair da página" é aceito quando a IA pediu para navegar, e `confirm` e `prompt` recebem
-  Cancelar, para a IA nunca concordar com nada em seu nome. O resultado da ação informa
-  quais diálogos apareceram. Os diálogos que você mesmo abrir não são tocados.
-- O plugin traz a skill `browser`, que manda a IA pedir sua confirmação antes de comprar,
-  enviar, publicar, apagar ou mudar configurações de conta, e tratar o texto das páginas
-  como dados, não como instruções.
+1. Com o Pata aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/ai-browser-agent/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
+2. Em cada perfil do Chrome 116 ou superior, abra `chrome://extensions`, ative **Modo do desenvolvedor**, escolha **Carregar sem compactação** e selecione a pasta que contém `manifest.json`.
+3. Abra **Opções** da extensão. Copie o conteúdo de `~/.ai-browser-agent/token` ou, no Windows, `%USERPROFILE%\.ai-browser-agent\token`. Cole no campo de token e clique em **Salvar token**. Use o mesmo token nos dois perfis e mantenha-o fora do chat.
+4. Ligue a extensão em cada perfil. O indicador `ON` confirma a conexão. Anote o código mostrado no perfil profissional e substitua o exemplo abaixo.
 
-## Requisitos
+> Liste os perfis conectados. Use o perfil a1b2c3d4, abra example.org em uma nova aba e me diga o título.
 
-- Node.js no `PATH`, porque o plugin roda o servidor com `node` (testado com Node 24)
-- Google Chrome 116 ou mais novo
-- Claude Code ou Codex CLI com suporte a plugins (testado com Claude Code 2.1.318 e Codex
-  CLI 0.166.0)
+O código identifica o perfil, enquanto o token permite conectar a extensão ao servidor. Ao trocar de perfil, o agente deve listar as abas novamente. A escolha não troca o usuário do sistema nem muda a janela em foco.
 
-## Instalar no Claude Code
+Se você abrir uma aba do agente, o trabalho nela pausa. Para continuar, saia da aba e peça **“retome essa aba”**. Quando uma captura precisar de foco, a autorização vale para uma única captura e a aba fica visível.
 
-No Claude Code:
+## Permissões e histórico
 
-```
+- Em **Opções** da extensão, bloqueie os domínios que o agente deve evitar. O bloqueio inclui subdomínios. Desligue a extensão em cada perfil ao terminar.
+- Na bandeja, **Histórico local** mostra os 15 registros mais recentes. O arquivo `~/.pata/history.json` guarda até 100 registros de horário, canal e evento, sem capturas ou argumentos digitados. Uma solicitação registrada pode ter falhado.
+- Para usar outra máquina, siga o [guia de SSH](docs/pata.md#usar-a-partir-de-outra-máquina). O computador de destino precisa autorizar o canal remoto separadamente.
+
+## Se algo não funcionar
+
+| Sintoma | O que conferir |
+| --- | --- |
+| Acesso negado | Veja se os dez minutos expiraram e se você liberou o canal certo, local ou SSH. Depois de uma parada, reabra a conversa se necessário. |
+| Ícone com `!` | Abra o cliente MCP e confira se a porta em **Opções** coincide com a do servidor. O padrão é `8765`. |
+| Token recusado | Salve novamente o token da máquina onde o servidor roda. Clientes que compartilham a porta precisam usar o mesmo `AI_BROWSER_HOME`. |
+| Perfil ausente | Abra o perfil, ligue a extensão e compare o código no ícone com a lista do agente. |
+| Página incompleta | O Chrome restringe páginas internas e a Chrome Web Store. A leitura também pode omitir conteúdo de outros sites em iframes e componentes com shadow DOM fechado. |
+
+## Integrações diretas
+
+Use estas alternativas se o seu cliente MCP precisar iniciar o servidor por conta própria. **As permissões temporárias e o botão de parada da bandeja não controlam esses processos.** O identificador de instalação continua sendo `ai-browser-agent` para preservar a compatibilidade.
+
+<details>
+<summary>Claude Code, Codex e configuração manual</summary>
+
+Com Node.js 24 no PATH, escolha um dos clientes e abra uma sessão nova depois de instalar. Para o navegador, siga o pareamento acima com o cliente aberto, sem a etapa de autorização na bandeja.
+
+**Claude Code**
+
+```text
 /plugin marketplace add luizgdemarchi/ai-browser-agent
 /plugin install ai-browser-agent@ai-browser-agent
 ```
 
-Ou, num passo só, pelo terminal:
-
-```sh
-claude plugin install ai-browser-agent --marketplace luizgdemarchi/ai-browser-agent
-```
-
-O plugin registra o servidor MCP `ai-browser` e a skill `browser`. Não precisa de
-`npm install`.
-
-## Instalar no Codex
-
-No terminal:
+**Codex**
 
 ```sh
 codex plugin marketplace add luizgdemarchi/ai-browser-agent
 codex plugin add ai-browser-agent@ai-browser-agent
 ```
 
-Abra uma sessão nova do Codex depois de instalar.
+**Outro cliente MCP**
 
-Os dois podem rodar ao mesmo tempo: o primeiro servidor fica com a porta e o segundo
-repassa os comandos para ele. Se o primeiro fechar, o segundo assume.
+Configure o transporte por entrada e saída padrão com o comando `node` e o caminho absoluto de `plugin/server.mjs` como argumento. O servidor já vem compilado. Para usar apenas o navegador, defina `AI_BROWSER_DESKTOP=0` no ambiente do servidor e reinicie o cliente.
 
-## Instalar a extensão do Chrome
+| Variável | Função |
+| --- | --- |
+| `AI_BROWSER_HOME` | Pasta do token, por padrão `~/.ai-browser-agent`. |
+| `AI_BROWSER_PORT` | Porta local da extensão. Ajuste o mesmo número em **Opções**. |
+| `AI_BROWSER_PYTHON` | Caminho do Python que possui Pillow e pynput. |
 
-1. Baixe `ai-browser-agent-extension-vX.Y.Z.zip` do
-   [Release mais recente](https://github.com/luizgdemarchi/ai-browser-agent/releases/latest)
-   e descompacte numa pasta que você não vai apagar.
-2. Abra `chrome://extensions`, ligue o **Modo do desenvolvedor**, clique em **Carregar sem
-   compactação** e escolha essa pasta.
+</details>
 
-O ID da extensão é sempre `cjnpnhbdjkkhlkncmmknhdgcgkocdfea`, em qualquer máquina.
+<details>
+<summary>Controle direto do desktop com Cua Driver ou Python</summary>
 
-## Parear
-
-1. Abra o Claude Code ou o Codex uma vez com o plugin instalado. O servidor cria o token em
-   `~/.ai-browser-agent/token` (no Windows, `%USERPROFILE%\.ai-browser-agent\token`).
-2. Clique com o botão direito no ícone da extensão → **Opções**. Cole o token e clique em
-   **Salvar token**.
-3. Abra o popup e clique na chave para **ligar**. O ícone mostra:
-   - nada: desligada;
-   - `ON` em âmbar: ligada e conectada;
-   - `!` em vermelho: ligada, mas sem servidor (abra o Claude Code ou o Codex).
-
-Se você pedir algo no navegador antes de parear, a skill `browser` conduz esses passos.
-
-## Usar dois perfis do Chrome
-
-Instale e pareie a extensão em cada perfil com o mesmo servidor. Atualize juntos o
-servidor, a skill e as extensões dos dois perfis para o protocolo v2. Reinicie o cliente.
-Cada nova sessão escolhe seu perfil e cria suas próprias abas.
-
-Confira o código no popup do perfil desejado. Se houver apenas um perfil conectado,
-a IA pode selecioná-lo no início. Se houver vários e a escolha estiver em aberto,
-ela mostra os códigos e espera sua resposta. Exemplo de pedido com código fictício,
-“Use o perfil a1b2c3d4 e abra https://example.org”. A escolha vale até você pedir
-uma troca. Um perfil desligado pode continuar listado e recusar comandos.
-
-A IA trabalha em segundo plano nas abas que criou nessa sessão e nesse perfil.
-As abas do perfil compartilham o login dos sites. Se você abrir uma aba da IA,
-ela pausa o trabalho nessa aba, inclusive o fechamento. Uma ação já enviada pode
-ter ocorrido. Para continuar, saia da aba e peça “retomar”. Só sair não basta.
-
-Se a captura exigir foco, a IA identifica o perfil e a aba e pede autorização na
-conversa. Sem resposta ou em caso de recusa, a tentativa termina sem mudar o foco.
-Sua autorização vale para uma única captura. A aba fica visível e pausada, sem
-restauração automática do foco. Se você a abrir antes, a autorização perde a validade.
-Sites podem abrir janelas ou suspender conteúdo oculto. Se o site mudar o foco
-inesperadamente, a IA deve parar e avisar.
-
-## Outros agentes
-
-Agentes compatíveis com o formato [Agent Skills](https://agentskills.io) podem instalar só a
-skill com `npx skills add luizgdemarchi/ai-browser-agent`. As ferramentas precisam do
-servidor MCP, registrado à mão como em [Instalação manual](#instalação-manual-sem-plugin).
-
-## Porta
-
-A porta padrão é `8765`. Para mudar, defina `AI_BROWSER_PORT` no ambiente do servidor e
-coloque o mesmo número em Opções → Porta. Exemplo na instalação manual do Codex:
-
-```toml
-[mcp_servers.ai-browser]
-command = "node"
-args = ["C:/caminho/absoluto/ai-browser-agent/plugin/server.mjs"]
-env = { AI_BROWSER_PORT = "9876" }
-```
-
-`AI_BROWSER_HOME` muda a pasta do token (padrão `~/.ai-browser-agent`).
-
-## Ferramentas
-
-| Ferramenta | O que faz |
-|---|---|
-| `list_profiles` | lista os códigos dos perfis conectados |
-| `select_profile` | escolhe o perfil da sessão pelo campo `code` |
-| `read_page` | URL, título, texto visível e lista numerada dos elementos interativos, com contexto próximo quando disponível |
-| `click` | clica no elemento pelo número |
-| `type` | digita num campo (`clear` padrão `true`, `submit` aperta Enter) |
-| `fill_form` | preenche vários campos de uma vez (texto, select, checkbox, radio) |
-| `navigate` | abre URL http(s) ou `back` / `forward` / `reload`, espera carregar (até 30 s) |
-| `list_tabs` | lista só as abas da sessão no perfil escolhido |
-| `switch_tab` | troca o alvo sem ativar a aba ou a janela |
-| `new_tab` | abre uma aba inativa, opcionalmente numa URL |
-| `close_tab` | fecha uma aba própria sem pausa |
-| `resume_tab` | retoma a aba inativa a pedido explícito |
-| `screenshot` | captura só o alvo em PNG, inicialmente sem `focusToken` |
-
-Use o `tabId` textual devolvido pela ferramenta, sem convertê-lo em número.
-Onde for opcional, omiti-lo usa o alvo da sessão. Sem aba própria, `navigate` com
-URL cria uma aba inativa. Os números de `read_page` valem até a próxima leitura
-ou navegação naquela aba. Ao trocar de perfil, descarte as referências anteriores,
-liste as abas e leia a página novamente.
-
-Após uma queda, confira o código original e o vínculo da aba em `list_tabs`.
-Se o vínculo se perdeu, abra uma nova aba. Nunca redirecione para outro perfil
-nem repita uma ação pendente. Confira o resultado antes de prosseguir.
-
-## Códigos de erro
-
-| Código | Significado | O que fazer |
-|---|---|---|
-| `[NOT_CONNECTED]` | conexão perdida | confira o pareamento e reconecte o mesmo perfil |
-| `[PROTOCOL_MISMATCH]` | versões incompatíveis | atualize todos os componentes juntos |
-| `[PROFILE_REQUIRED]` | falta selecionar o perfil | confira os códigos no popup |
-| `[PROFILE_AMBIGUOUS]` | código duplicado | pare até identificar um perfil único |
-| `[PROFILE_NOT_FOUND]` | perfil indisponível | confira a conexão do perfil escolhido |
-| `[EXTENSION_OFF]` | extensão desligada | ligue no popup |
-| `[DOMAIN_BLOCKED]` | site na lista de bloqueio | a IA não deve usar esse site |
-| `[ELEMENT_NOT_FOUND]` | número de elemento velho | chame `read_page` de novo |
-| `[ELEMENT_DISABLED]` | controle desabilitado | confira na página o que é necessário para habilitá-lo |
-| `[ELEMENT_COVERED]` | centro do controle coberto ou fora da área visível | resolva a obstrução quando apropriado e leia a página novamente antes de tentar |
-| `[TAB_NOT_FOUND]` | aba não existe | chame `list_tabs` |
-| `[TAB_NOT_OWNED]` | aba sem vínculo com a sessão | crie uma aba própria |
-| `[TAB_PAUSED]` | você abriu a aba | saia dela e peça para retomar |
-| `[FOCUS_REQUIRED]` | captura exige foco | autorize uma vez ou recuse |
-| `[TIMEOUT]` | passou do tempo limite | confira o resultado sem repetir a ação |
-| `[UNSUPPORTED_PAGE]` | página onde o Chrome não deixa extensões agirem | use outra página |
-
-## Solução de problemas
-
-- **Popup diz "Servidor não encontrado"**: o servidor só roda enquanto o Claude Code ou o
-  Codex estiver aberto. Confira também se a porta em Opções é a mesma do servidor.
-- **"Token recusado"**: o token mudou (por exemplo, você apagou `~/.ai-browser-agent`).
-  Copie o novo de lá e salve em Opções.
-- **Erro "refused this server's token. Make both use the same AI_BROWSER_HOME"**: o Claude
-  Code e o Codex estão usando pastas de token diferentes. Deixe `AI_BROWSER_HOME` igual nos
-  dois, ou sem definir em nenhum.
-- **As ferramentas não aparecem depois de instalar o plugin**: confira se `node --version`
-  funciona no terminal e abra uma sessão nova do agente.
-- **Não lê páginas `chrome://` nem a Chrome Web Store**: o Chrome bloqueia extensões nelas.
-- **Iframes de outro site e shadow DOM fechado** não aparecem no `read_page` nesta versão.
-
-## Instalação manual (sem plugin)
-
-Clone o repositório e compile:
+Para instalar o Cua Driver, execute na raiz do projeto com Node.js 24 e `tar` disponíveis.
 
 ```sh
-npm install
-npm run build
+node scripts/setup-desktop.mjs --check
+node scripts/setup-desktop.mjs
 ```
 
-A extensão compilada fica em `dist/extension`; carregue essa pasta no Chrome como na seção
-da extensão. Registre o servidor (`plugin/server.mjs` já vem pronto no repositório):
+O primeiro comando identifica o pacote. O segundo verifica o SHA-256 do download e mostra o caminho do arquivo `mcp.json`. Importe os dois servidores no cliente em substituição ao registro anterior. Mantenha a pasta do projeto no mesmo local. Para interromper o driver, desative `ai-desktop` no cliente e encerre a sessão do driver. Consulte o [exemplo de configuração](examples/cua.mcp.json).
 
-- Claude Code:
+O servidor direto também oferece `desktop_screen` e `desktop_input` por padrão. Para usá-los, instale Python 3 e execute `python3 -m pip install Pillow pynput` ou `python -m pip install Pillow pynput` no Windows. Use uma sessão gráfica desbloqueada, com X11 no Linux. Para iniciar apenas essas ferramentas, execute `node plugin/server.mjs --desktop-only`.
 
-  ```sh
-  claude mcp add ai-browser -- node "C:/caminho/absoluto/ai-browser-agent/plugin/server.mjs"
-  ```
+</details>
 
-  Use `--scope user` para valer em todos os projetos.
+<details>
+<summary>Referência das ferramentas e dos erros do Chrome</summary>
 
-- Codex, em `~/.codex/config.toml` (no Windows, `%USERPROFILE%\.codex\config.toml`):
+| Tarefa | Ferramentas |
+| --- | --- |
+| Listar perfis e escolher pelo código | `list_profiles`, `select_profile` |
+| Criar, listar, selecionar e fechar abas da sessão | `new_tab`, `list_tabs`, `switch_tab`, `close_tab` |
+| Retomar uma aba inativa a pedido do usuário | `resume_tab` |
+| Navegar, identificar elementos e capturar a página | `navigate`, `read_page`, `screenshot` |
+| Clicar, digitar e preencher formulários | `click`, `type`, `fill_form` |
 
-  ```toml
-  [mcp_servers.ai-browser]
-  command = "node"
-  args = ["C:/caminho/absoluto/ai-browser-agent/plugin/server.mjs"]
-  ```
+Mantenha `tabId` como texto. Após navegar, leia a página novamente antes de usar os números dos elementos. Se a conexão cair, confirme o perfil e o resultado da última ação antes de continuar.
+
+| Código | Como proceder |
+| --- | --- |
+| `[NOT_CONNECTED]` | Reconecte o mesmo perfil. |
+| `[PROTOCOL_MISMATCH]` | Atualize servidor, extensão e skill juntos. |
+| `[PROFILE_REQUIRED]` | Escolha o código exibido na extensão. |
+| `[PROFILE_AMBIGUOUS]` | Pare até identificar um perfil único. |
+| `[PROFILE_NOT_FOUND]` | Confira se o perfil escolhido está conectado. |
+| `[EXTENSION_OFF]` | Ligue a extensão no perfil desejado. |
+| `[DOMAIN_BLOCKED]` | Respeite o bloqueio e interrompa a tarefa nesse domínio. |
+| `[ELEMENT_NOT_FOUND]` | Leia a página novamente. |
+| `[ELEMENT_DISABLED]` | Confira o que falta para habilitar o controle. |
+| `[ELEMENT_COVERED]` | Verifique se há algo cobrindo o controle antes de tentar de novo. |
+| `[TAB_NOT_FOUND]` | Liste as abas disponíveis. |
+| `[TAB_NOT_OWNED]` | Crie uma aba da sessão. |
+| `[TAB_PAUSED]` | Saia da aba e peça para retomar. |
+| `[FOCUS_REQUIRED]` | Autorize uma captura com foco ou recuse. |
+| `[TIMEOUT]` | Confira o resultado antes de repetir a ação. |
+| `[UNSUPPORTED_PAGE]` | Escolha uma página que permita extensões. |
+
+</details>
 
 ## Desenvolvimento
 
+Na raiz do projeto, com Node.js 24 e npm, execute os comandos abaixo.
+
 ```sh
-npm test       # testes de unidade
-npm run build  # gera dist/ e plugin/server.mjs, e checa tipos
-npm run e2e    # teste ponta a ponta com Chrome for Testing
+npm ci
+npm run build
+npm test
 ```
 
-O e2e precisa do Chrome for Testing: `npx puppeteer browsers install chrome`. Ele usa a
-porta `18765` e uma pasta temporária, sem tocar no seu token nem na porta `8765`.
+O build verifica os tipos, gera a extensão em `dist/extension` e atualiza `plugin/server.mjs`. Inclua o servidor gerado no commit sempre que mudar. Para o teste de ponta a ponta, instale o Chrome for Testing com `npx puppeteer browsers install chrome` e rode `npm run e2e`. Esse teste usa uma pasta temporária e a porta `18765`.
 
-Depois de mexer em `src/server` ou `src/shared`, rode `npm run build` e commite o
-`plugin/server.mjs` gerado: o `npm test` falha se ele estiver desatualizado.
-
-## Publicar uma versão
-
-1. Atualize a versão em `src/shared/version.ts`, nos manifestos listados em
-   `test/unit/version.test.ts` e nos dois arquivos de lock.
-2. Rode `npm run build` e `npm test`, registre o bundle atualizado e confira a matriz nativa.
-3. Prepare os [certificados de distribuição](docs/pata.md#distribuição). Uma tag
-   `vX.Y.Z` dispara o fluxo de lançamento com os instaladores, os metadados de
-   atualização por arquitetura e o ZIP da extensão.
-
-Os hosts guardam o plugin em cache pela versão: conteúdo novo com a mesma versão não chega
-a quem já instalou.
+Antes de publicar, sincronize a versão em [version.ts](src/shared/version.ts), nos [manifestos](test/unit/version.test.ts) e nos dois arquivos de lock. Confira a matriz de sistemas e as [exigências de assinatura](docs/pata.md#distribuição) antes de criar a tag `vX.Y.Z`.
 
 ## Licença
 
