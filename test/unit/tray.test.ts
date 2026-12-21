@@ -29,8 +29,8 @@ it("connects the Texugueiro plugin, enforces separate channels and cuts active s
   async function connect(remote: boolean) {
     const client = new Client({name:"texugueiro-test",version:"1"});
     const transport = new StdioClientTransport({
-      command:process.execPath, args:config.args.map((a:string)=>a.replace("${CLAUDE_PLUGIN_ROOT}",folder)),
-      env:{ HOME:home, USERPROFILE:home, SSH_CONNECTION:remote ? "fixture" : "" },
+      command:process.execPath, args:config.args.map((a:string)=>remote && a === "desktop" ? "--ssh" : a.replace("${CLAUDE_PLUGIN_ROOT}",folder)),
+      env:{ HOME:home, USERPROFILE:home, SSH_ORIGINAL_COMMAND:remote ? "desktop" : "" },
     });
     clients.push(client);
     await client.connect(transport);

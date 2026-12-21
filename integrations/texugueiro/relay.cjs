@@ -3,9 +3,10 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { homedir } = require("node:os");
 const { connect } = require("node:net");
-const channel = process.argv[2];
+const forced = process.argv[2] === "--ssh";
+const channel = forced ? process.env.SSH_ORIGINAL_COMMAND : process.argv[2];
 if (!["chrome", "desktop"].includes(channel)) process.exit(2);
-const source = process.env.SSH_CONNECTION || process.argv.includes("--remote") ? "remote" : "local";
+const source = forced || process.env.SSH_CONNECTION ? "remote" : "local";
 try {
   const endpoints = JSON.parse(readFileSync(join(homedir(), ".pata", "session.json"), "utf8"));
   const socket = connect(endpoints[source][channel]);
