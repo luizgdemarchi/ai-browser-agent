@@ -1,12 +1,92 @@
-# AI Browser Agent
+# Pata
 
-Extensão de Chrome + servidor MCP local que deixam o **Claude Code** e o **Codex** (ou
-qualquer cliente MCP por stdio) controlarem o seu Chrome de verdade, com as suas contas
-logadas, sem Playwright.
+**As mãos da sua IA.**
 
+Com o Pata, você pode pedir ao Claude Code, ao Codex ou a outro cliente MCP
+que abra aplicativos, use o mouse e o teclado e confira o resultado na tela.
+A extensão do Chrome permite alternar entre perfis pareados e usar as contas
+já conectadas em cada um.
+
+O nome de instalação continua sendo `ai-browser-agent`. Se você já usa a
+extensão, o novo nome preserva o pareamento dos seus perfis.
+
+## Pata na bandeja do sistema
+
+Siga o [guia do Texugueiro](docs/pata.md) para instalar o aplicativo, autorizar
+o PC ou o Chrome por dez minutos e usar **Parar tudo**. O acesso remoto requer
+SSH com chave restrita e autorização na bandeja do PC.
+
+As alternativas abaixo iniciam servidores independentes. A bandeja não interrompe
+esses processos. Use apenas uma integração para o mesmo computador.
+
+## Instalar o controle nativo diretamente
+
+No PC que será controlado, use Node.js 24 da arquitetura do sistema e execute na raiz
+do projeto (sem precisar de npm install ou Python):
+
+```sh
+node scripts/setup-desktop.mjs --check
+node scripts/setup-desktop.mjs
 ```
-Claude Code / Codex ──MCP (stdio)──► servidor local (Node) ──WebSocket 127.0.0.1──► extensão ──► páginas
-```
+
+O primeiro comando mostra o pacote. O segundo baixa o
+[Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.82.1)
+(pré-lançamento), verifica o SHA-256, extrai com `tar`, executa `--version` e
+mostra o caminho do novo `mcp.json`. Cada instalação fica em uma pasta própria.
+Importe os dois servidores no cliente MCP local, substituindo o registro anterior
+do plugin. Mantenha o projeto no mesmo caminho. Reinicie o cliente.
+
+| Sistema | Pacotes nativos | Preparação |
+| --- | --- | --- |
+| Windows 10/11 | x64 e ARM64 | Use uma sessão interativa com tar.exe disponível. |
+| macOS 14+ | Intel e Apple Silicon | Autorize Acessibilidade e Gravação de Tela quando solicitado. |
+| Linux | x64 e ARM64 | Use uma sessão gráfica. Em Wayland o compositor pode limitar captura e entrada. |
+
+A disponibilidade dos pacotes não garante todas as ações em cada aplicativo.
+Teste primeiro na Calculadora. O instalador não abre acesso remoto ao seu PC.
+O driver pode interagir com janelas sem pedir confirmação para cada ação.
+Para interromper o controle nativo, desative o servidor `ai-desktop` no cliente MCP
+e encerre a sessão do driver. O botão da extensão só controla o navegador.
+
+## Controle do computador com Python
+
+O servidor MCP oferece **controle da tela por padrão** na máquina em que roda.
+Para usar, instale Python 3 e execute `python3 -m pip install Pillow pynput`
+(no Windows, use `python -m pip install Pillow pynput`). Se usar um ambiente
+virtual, defina `AI_BROWSER_PYTHON` com o caminho do executável Python no servidor MCP.
+Use uma sessão gráfica desbloqueada, com X11 no Linux. No macOS, autorize
+Gravação de Tela e Acessibilidade. Reinicie o cliente após mudar a configuração.
+
+- `desktop_screen` captura a tela quando solicitado. A imagem pode incluir dados privados.
+- `desktop_input` move o mouse, clica, rola, digita e envia atalhos à sessão ativa.
+  Exemplo de pedido — “Abra o editor de texto e digite uma nota sem salvar”.
+- Para usar vários perfis do Chrome, pareie cada um como descrito abaixo.
+  A seleção de perfil da extensão não altera a janela em foco nem troca o usuário do sistema.
+
+**Desligar a extensão e bloquear domínios não restringe o desktop.** Para remover
+as duas ferramentas, defina `AI_BROWSER_DESKTOP=0` no ambiente do servidor e reinicie.
+O navegador continua funcionando sem Python.
+
+### Usar só o desktop ou integrar um driver nativo
+
+Execute o servidor na sessão gráfica do PC que deseja controlar. Um cliente MCP
+remoto precisa de uma conexão autorizada até essa máquina. Executar o servidor
+numa máquina remota controla a sessão de lá.
+
+- **Só desktop local** — configure o cliente MCP para executar
+  `node /caminho/absoluto/plugin/server.mjs --desktop-only`. Esse modo usa
+  Pillow e pynput, dispensa o Chrome e não abre porta nem cria token de pareamento.
+- **Aplicativos nativos e perfis do Chrome** — instale o
+  [Cua Driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) no PC e
+  use [a configuração MCP de exemplo](examples/cua.mcp.json) no lugar do registro
+  padrão. Ajuste o caminho de `plugin/server.mjs` para absoluto. O driver recebe
+  as tarefas de desktop e a extensão mantém o controle dos perfis pareados.
+  O exemplo desliga a entrada por Python e não concede ao driver conexão direta
+  a perfis Chromium existentes. O driver ainda pode interagir com janelas visíveis.
+  O modo padrão do driver permite automação sem pedir confirmação a cada ação.
+
+Para testar, abra a Calculadora, peça para calcular 6 × 7 e confira se o agente
+consegue ler 42 na janela certa. Antes de digitar, confira a janela e a conta.
 
 ## Aviso de segurança
 
@@ -244,12 +324,12 @@ Depois de mexer em `src/server` ou `src/shared`, rode `npm run build` e commite 
 
 ## Publicar uma versão
 
-1. Troque a versão em `src/shared/version.ts`, `package.json`,
-   `src/extension/manifest.json`, `.claude-plugin/plugin.json` e `.codex-plugin/plugin.json`.
-   O `npm test` aponta os que ficarem diferentes de `src/shared/version.ts`.
-2. `npm run build`, `npm test` e commit.
-3. `git tag vX.Y.Z` e `git push origin vX.Y.Z`. O workflow `release` roda os testes,
-   empacota a extensão e publica o Release com o `.zip`.
+1. Atualize a versão em `src/shared/version.ts`, nos manifestos listados em
+   `test/unit/version.test.ts` e nos dois arquivos de lock.
+2. Rode `npm run build` e `npm test`, registre o bundle atualizado e confira a matriz nativa.
+3. Prepare os [certificados de distribuição](docs/pata.md#distribuição). Uma tag
+   `vX.Y.Z` dispara o fluxo de lançamento com os instaladores, os metadados de
+   atualização por arquitetura e o ZIP da extensão.
 
 Os hosts guardam o plugin em cache pela versão: conteúdo novo com a mesma versão não chega
 a quem já instalou.

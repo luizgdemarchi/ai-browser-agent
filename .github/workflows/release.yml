@@ -8,7 +8,11 @@ permissions:
   contents: write
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
+    secrets: inherit
   release:
+    needs: desktop
     runs-on: ubuntu-latest
     env:
       PUPPETEER_SKIP_DOWNLOAD: "true"
@@ -35,9 +39,14 @@ jobs:
         run: |
           cd dist/extension
           zip -r "../../ai-browser-agent-extension-${GITHUB_REF_NAME}.zip" .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Pata-*
+          path: installers
+          merge-multiple: true
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "ai-browser-agent-extension-${GITHUB_REF_NAME}.zip" \
-            --title "$GITHUB_REF_NAME" --generate-notes
+            installers/* --title "$GITHUB_REF_NAME" --generate-notes

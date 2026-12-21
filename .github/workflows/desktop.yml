@@ -1,0 +1,84 @@
+name: Desktop native installation
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ['texugueiro/**']
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'scripts/setup-desktop.mjs'
+      - 'scripts/desktop-packages.json'
+      - 'desktop/**'
+      - 'test/e2e/desktop.py'
+      - 'test/e2e/installed.cjs'
+      - 'integrations/texugueiro/relay.cjs'
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm, macos-15-intel, macos-arm64, ubuntu-24.04, ubuntu-24.04-arm]
+
+    runs-on: ${{ matrix.runner == 'macos-arm64' && (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || 'macos-26') || matrix.runner }}
+    env:
+      PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' && github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/setup-desktop.mjs --stage
+      - name: Discover native MCP tools
+        if: env.PATA_CROSS_MAC_ARM64 != 'true'
+        id: mcp
+        continue-on-error: true
+        run: node desktop/probe.cjs
+      - run: npm ci --prefix desktop --ignore-scripts
+      - name: Package desktop application
+        working-directory: desktop
+        run: node pack.cjs
+        env:
+          PATA_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
+          CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_PASSWORD) || '' }}
+      - name: Verify Apple Silicon application architecture
+        if: env.PATA_CROSS_MAC_ARM64 == 'true'
+        run: lipo desktop/dist/mac-arm64/Pata.app/Contents/MacOS/Pata -verify_arch arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pata-${{ matrix.runner }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+            desktop/dist/*.yml
+            desktop/dist/*.blockmap
+      - name: Verify packaged tray and default permissions
+        if: matrix.runner == 'ubuntu-24.04'
+        run: timeout 90s xvfb-run -a node test/e2e/installed.cjs
+      - name: Require successful native MCP discovery
+        if: env.PATA_CROSS_MAC_ARM64 != 'true' && steps.mcp.outcome != 'success'
+        run: node -e "process.exit(1)"
+
+  graphical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y xvfb python3-tk python3-pil python3-pynput
+      - run: xvfb-run -a /usr/bin/python3 test/e2e/desktop.py
+        env:
+          AI_BROWSER_PYTHON: /usr/bin/python3

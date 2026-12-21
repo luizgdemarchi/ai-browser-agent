@@ -4,6 +4,9 @@ import { VERSION } from "../../src/shared/version.js";
 
 const MANIFESTS = [
   "package.json",
+  "desktop/package.json",
+  "integrations/texugueiro/.claude-plugin/plugin.json",
+  "integrations/texugueiro-ssh/.claude-plugin/plugin.json",
   "src/extension/manifest.json",
   ".claude-plugin/plugin.json",
   ".codex-plugin/plugin.json",

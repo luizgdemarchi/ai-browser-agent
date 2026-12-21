@@ -1,10 +1,10 @@
 {
   "name": "ai-browser-agent",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Chrome extension + local MCP server that lets Claude Code and Codex control your real Chrome.",
+  "description": "Pata lets AI agents control desktop apps and paired Chrome profiles through local MCP tools.",
   "scripts": {
     "build": "node build.mjs && tsc --noEmit",
     "test": "vitest run",

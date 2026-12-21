@@ -33,7 +33,7 @@ async function runCommand(command: CommandMessage): Promise<CommandResult> {
       ok: false,
       error: {
         code: "EXTENSION_OFF",
-        message: "The user has turned the AI Browser Agent extension off. Ask them to turn it on in the extension popup.",
+        message: "The user has turned the Pata extension off. Ask them to turn it on in the extension popup.",
       },
     };
   }
