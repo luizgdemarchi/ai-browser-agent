@@ -27,6 +27,27 @@ Gravação de Tela e Acessibilidade. Reinicie o cliente após mudar a configura�
 as duas ferramentas, defina `AI_BROWSER_DESKTOP=0` no ambiente do servidor e reinicie.
 O navegador continua funcionando sem Python.
 
+### Usar só o desktop ou integrar um driver nativo
+
+Execute o servidor na sessão gráfica do PC que deseja controlar. Um cliente MCP
+remoto precisa de uma conexão autorizada até essa máquina. Executar o servidor
+numa máquina remota controla a sessão de lá.
+
+- **Só desktop local** — configure o cliente MCP para executar
+  `node /caminho/absoluto/plugin/server.mjs --desktop-only`. Esse modo usa
+  Pillow e pynput, dispensa o Chrome e não abre porta nem cria token de pareamento.
+- **Aplicativos nativos e perfis do Chrome** — instale o
+  [Cua Driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) no PC e
+  use [a configuração MCP de exemplo](examples/cua.mcp.json) no lugar do registro
+  padrão. Ajuste o caminho de `plugin/server.mjs` para absoluto. O driver recebe
+  as tarefas de desktop e a extensão mantém o controle dos perfis pareados.
+  O exemplo desliga a entrada por Python e não concede ao driver conexão direta
+  a perfis Chromium existentes. O driver ainda pode interagir com janelas visíveis.
+  O modo padrão do driver permite automação sem pedir confirmação a cada ação.
+
+Para testar, abra a Calculadora, peça para calcular 6 × 7 e confira se o agente
+consegue ler 42 na janela certa. Antes de digitar, confira a janela e a conta.
+
 ## Aviso de segurança
 
 - A IA age na sua sessão real: e-mail, banco, redes sociais, tudo em que você está logado.
