@@ -1,5 +1,12 @@
 name: Desktop native installation
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: ['texugueiro/**']
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'scripts/setup-desktop.mjs'
+      - 'scripts/desktop-packages.json'
 permissions:
   contents: read
 
