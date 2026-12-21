@@ -1,12 +1,14 @@
-# AI Browser Agent
+# Pata
 
-Extensão de Chrome + servidor MCP local que deixam o **Claude Code** e o **Codex** (ou
-qualquer cliente MCP por stdio) controlarem o seu Chrome de verdade, com as suas contas
-logadas, sem Playwright.
+**As mãos da sua IA.**
 
-```
-Claude Code / Codex ──MCP (stdio)──► servidor local (Node) ──WebSocket 127.0.0.1──► extensão ──► páginas
-```
+Com o Pata, você pode pedir ao Claude Code, ao Codex ou a outro cliente MCP
+que abra aplicativos, use o mouse e o teclado e confira o resultado na tela.
+A extensão do Chrome permite alternar entre perfis pareados e usar as contas
+já conectadas em cada um.
+
+O nome de instalação continua sendo `ai-browser-agent`. Se você já usa a
+extensão, o novo nome preserva o pareamento dos seus perfis.
 
 ## Instalar o controle nativo do computador
 

@@ -3,7 +3,7 @@ name: browser
 description: Control the user's desktop, native apps, mouse, keyboard and logged-in Chrome through the ai-browser MCP tools — open pages, read them, click, fill forms, switch tabs and take screenshots. Use when the user asks you to do something in their browser or on a website, or to look at what is on a page.
 ---
 
-# Browser (AI Browser Agent)
+# Browser (Pata)
 
 You drive the user's own Chrome, with every account they are logged in to. Act like a careful
 assistant at their keyboard: do what was asked, check the result, and stop to ask before

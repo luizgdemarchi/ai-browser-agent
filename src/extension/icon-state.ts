@@ -10,7 +10,7 @@ export interface IconState {
   title: string;
 }
 
-const NAME = "AI Browser Agent";
+const NAME = "Pata";
 
 export function iconState(enabled: boolean, connected: boolean): IconState {
   if (!enabled) {
