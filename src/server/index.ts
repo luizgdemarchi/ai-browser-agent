@@ -1,3 +1,4 @@
+import { registerDesktop } from "./desktop.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { EXTENSION_ID } from "../shared/extension-id.js";
@@ -11,6 +12,7 @@ const bridge = createBridge({ port: config.port, token: config.token, extensionI
 
 const server = new McpServer({ name: "ai-browser-agent", version: VERSION });
 registerTools(server, bridge.send);
+registerDesktop(server);
 
 let shuttingDown = false;
 async function shutdown(): Promise<void> {

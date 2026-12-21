@@ -8,6 +8,25 @@ logadas, sem Playwright.
 Claude Code / Codex ──MCP (stdio)──► servidor local (Node) ──WebSocket 127.0.0.1──► extensão ──► páginas
 ```
 
+## Controle do computador
+
+O servidor MCP oferece **controle da tela por padrão** na máquina em que roda.
+Para usar, instale Python 3 e execute `python3 -m pip install Pillow pynput`
+(no Windows, use `python -m pip install Pillow pynput`). Se usar um ambiente
+virtual, defina `AI_BROWSER_PYTHON` com o caminho do executável Python no servidor MCP.
+Use uma sessão gráfica desbloqueada, com X11 no Linux. No macOS, autorize
+Gravação de Tela e Acessibilidade. Reinicie o cliente após mudar a configuração.
+
+- `desktop_screen` captura a tela quando solicitado. A imagem pode incluir dados privados.
+- `desktop_input` move o mouse, clica, rola, digita e envia atalhos à sessão ativa.
+  Exemplo de pedido — “Abra o editor de texto e digite uma nota sem salvar”.
+- Para usar vários perfis do Chrome, pareie cada um como descrito abaixo.
+  A seleção de perfil da extensão não altera a janela em foco nem troca o usuário do sistema.
+
+**Desligar a extensão e bloquear domínios não restringe o desktop.** Para remover
+as duas ferramentas, defina `AI_BROWSER_DESKTOP=0` no ambiente do servidor e reinicie.
+O navegador continua funcionando sem Python.
+
 ## Aviso de segurança
 
 - A IA age na sua sessão real: e-mail, banco, redes sociais, tudo em que você está logado.

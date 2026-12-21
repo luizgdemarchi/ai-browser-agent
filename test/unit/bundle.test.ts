@@ -21,7 +21,7 @@ describe("plugin/server.mjs", () => {
     expect(same, `${COMMITTED} is out of date: run "npm run build" and commit it`).toBe(true);
   });
 
-  it("runs on its own, without node_modules, and lists the 10 tools", async () => {
+  it("runs on its own, without node_modules, and lists browser and desktop tools", async () => {
     const home = join(tmp, "home");
     // The temp dir is outside the project, so no node_modules can be found from it.
     copyFileSync(COMMITTED, join(tmp, "server.mjs"));
@@ -36,7 +36,7 @@ describe("plugin/server.mjs", () => {
     await client.connect(transport);
     try {
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES].sort());
+      expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES, "desktop_screen", "desktop_input"].sort());
     } finally {
       await client.close();
     }

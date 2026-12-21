@@ -2,7 +2,7 @@
   "name": "ai-browser-agent",
   "displayName": "AI Browser Agent",
   "version": "0.2.2",
-  "description": "Lets the agent control your real Chrome (read pages, click, fill forms, tabs, screenshots) through a local MCP server and a Chrome extension, without Playwright.",
+  "description": "Enables desktop screenshots, mouse and keyboard by default and controls your real Chrome (read pages, click, fill forms, tabs, screenshots) through a local MCP server and a Chrome extension, without Playwright.",
   "author": {
     "name": "Luiz Gabriel De Marchi Nascimento",
     "url": "https://github.com/luizgdemarchi"
