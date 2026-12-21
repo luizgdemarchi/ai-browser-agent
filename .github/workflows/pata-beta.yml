@@ -7,15 +7,60 @@ permissions:
   actions: read
   contents: write
 jobs:
+  package:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm, macos-15-intel, macos-arm64, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner == 'macos-arm64' && 'macos-15-intel' || matrix.runner }}
+    env:
+      PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 33f32c20d3afc40c5f427258b5881da710c15f6a
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/setup-desktop.mjs --stage
+      - run: node desktop/probe.cjs
+        if: matrix.runner != 'macos-arm64'
+      - run: npm ci --prefix desktop --ignore-scripts
+      - name: Build unsigned desktop installer
+        working-directory: desktop
+        shell: bash
+        run: |
+          node <<'JS'
+          const {build,Platform,Arch}=require('electron-builder')
+          const target={win32:'nsis',darwin:'dmg',linux:'AppImage'}[process.platform]
+          const arch=process.env.PATA_CROSS_MAC_ARM64==='true'?'arm64':process.arch
+          const config=require('./package.json').build
+          config.publish=null
+          build({targets:Platform.current().createTarget(target,Arch[arch]),config,publish:'never'}).catch(e=>{console.error(e);process.exitCode=1})
+          JS
+      - if: matrix.runner == 'macos-arm64'
+        run: lipo desktop/dist/mac-arm64/Pata.app/Contents/MacOS/Pata -verify_arch arm64
+      - if: matrix.runner == 'ubuntu-24.04'
+        run: timeout 90s xvfb-run -a node test/e2e/installed.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pata-${{ matrix.runner }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
   stage:
+    needs: package
     runs-on: ubuntu-latest
     outputs:
       status: ${{ steps.stage.outputs.status }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          run-id: 50857821479
-          github-token: ${{ github.token }}
           pattern: Pata-*
           path: packages
       - id: stage
@@ -26,8 +71,6 @@ jobs:
             const fs = require('node:fs')
             const hash = data => require('node:crypto').createHash('sha256').update(data).digest('hex')
             const repo = context.repo
-            const {data: run} = await github.rest.actions.getWorkflowRun({...repo, run_id: 50857821479})
-            if (run.head_sha !== '9392ccd73af1bd4c248eaaa01f5295a48ef84a1b' || run.conclusion !== 'success') throw Error('Origem inválida')
             const release_id = 491998285
             const {data: draft} = await github.rest.repos.getRelease({...repo,release_id})
             if (!draft.draft || !draft.prerelease || draft.tag_name !== 'pata-0.3.0-beta.1') throw Error('Rascunho inválido')
