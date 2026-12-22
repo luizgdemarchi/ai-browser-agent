@@ -13,6 +13,9 @@ on:
       - 'scripts/setup-desktop.mjs'
       - 'scripts/desktop-packages.json'
       - 'desktop/**'
+      - 'test/unit/activity.test.ts'
+      - 'test/unit/guard.test.ts'
+      - 'test/unit/voice.test.ts'
       - 'test/e2e/desktop.py'
       - 'test/e2e/installed.cjs'
       - 'integrations/texugueiro/relay.cjs'
@@ -37,6 +40,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Install Windows test dependencies
+        if: runner.os == 'Windows'
+        run: npm ci --ignore-scripts
+      - name: Test Windows activity, window guard and speech helpers
+        if: runner.os == 'Windows'
+        run: npm test -- test/unit/activity.test.ts test/unit/guard.test.ts test/unit/voice.test.ts
       - run: node scripts/setup-desktop.mjs --stage
       - name: Discover native MCP tools
         if: env.PATA_CROSS_MAC_ARM64 != 'true'
