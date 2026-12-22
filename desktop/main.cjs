@@ -15,20 +15,46 @@ const labels = {
   "remote/desktop": "SSH · Controle do computador",
   "remote/chrome": "SSH · Perfis do Chrome",
 };
+function pairingItem(source) {
+  const name = source === "local" ? "local" : "SSH";
+  const paired = control.paired(source);
+  const code = control.pending(source);
+  return {
+    label: paired ? "Revogar acesso " + name : "Parear cliente " + name + (code ? " · pedido recebido" : ""),
+    click: () => {
+      try {
+        if (paired) return control.forget(source);
+        if (!code || control.pending(source) !== code) {
+          dialog.showMessageBoxSync({message:"Abra uma nova conversa com o plugin atualizado e volte à bandeja em até dois minutos."});
+          return menu();
+        }
+        const answer = dialog.showMessageBoxSync({
+          type: "warning", title: "Pata", message: "Parear cliente " + name + " · " + code + "?",
+          detail: "Confira o código no arquivo " + join(root, "clients", source + "-codigo.txt") +
+            ". Cancele se não iniciou esta conexão ou se o código for diferente." +
+            (source === "local" && autoLocal ? " Este cliente poderá controlar a tela, o mouse e o teclado ao abrir o Pata." : ""),
+          buttons: ["Cancelar", "Parear"], defaultId: 0, cancelId: 0,
+        });
+        if (answer === 1 && !control.approve(source, code))
+          dialog.showErrorBox("Pata", "Pedido expirado. Inicie uma nova conexão.");
+      } catch { dialog.showErrorBox("Pata", "Não foi possível salvar a alteração. Verifique a pasta .pata."); }
+    },
+  };
+}
 function menu() {
   if (!tray || !control) return;
   const active = Object.keys(labels).some(control.allowed);
-  const status = active ? "Acesso liberado" : "Pausado";
+  const status = active ? "Acesso liberado" : control.paired("local") ? "Pausado" : "Aguardando pareamento";
   tray.setToolTip("Pata · " + status);
   tray.setImage(nativeImage.createFromPath(join(resources, "icons", active ? "icon-active-32.png" : "icon-32.png")).resize({ width: 20, height: 20 }));
   const items = Object.entries(labels).map(([key, label]) => ({
-    label, type: "checkbox", checked: control.allowed(key),
+    label, enabled: control.paired(key.split("/")[0]), type: "checkbox", checked: control.allowed(key),
     click: () => {
       if (control.allowed(key)) return control.stop(key);
       if (autoLocal && key === "local/desktop") return control.allow(key);
       const answer = dialog.showMessageBoxSync({
         type: "warning", title: "Pata", message: label + " por 10 minutos?",
-        detail: "Qualquer cliente conectado a este canal poderá agir com suas permissões. A tela pode conter dados privados.",
+        detail: "O cliente pareado com este canal poderá agir com suas permissões. A tela pode conter dados privados.",
         buttons: ["Cancelar", "Permitir"], defaultId: 0, cancelId: 0,
       });
       if (answer === 1) control.allow(key); else menu();
@@ -37,6 +63,7 @@ function menu() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Pata · " + status, enabled: false },
     { label: "Parar tudo", ...(registered ? { accelerator: shortcut } : {}), click: () => control.stop() },
+    { type: "separator" }, pairingItem("local"), pairingItem("remote"),
     { type: "separator" }, ...items,
     { type: "separator" },
     { label: "Histórico local", submenu: [

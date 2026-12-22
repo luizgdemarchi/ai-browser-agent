@@ -1,7 +1,7 @@
 // Linux CI smoke test of the actual packaged tray, plugin and native MCP process.
 const { spawn } = require("node:child_process");
 const { join, resolve } = require("node:path");
-const { existsSync, mkdtempSync, rmSync } = require("node:fs");
+const { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { createInterface } = require("node:readline");
 const assert = require("node:assert/strict");
@@ -10,6 +10,14 @@ const { setTimeout: delay } = require("node:timers/promises");
 async function test() {
   assert.equal(process.env.GITHUB_ACTIONS, "true");
   const home = mkdtempSync(join(tmpdir(), "pata-ci-"));
+  // Seed a paired client in this isolated test home. Production requires the tray.
+  const { generateKeyPairSync, createHash } = require("node:crypto");
+  const keys = generateKeyPairSync("ed25519");
+  const root = join(home, ".pata");
+  mkdirSync(join(root,"clients"), { recursive:true, mode:0o700 });
+  const id = createHash("sha256").update(resolve("integrations/texugueiro/relay.cjs")).digest("hex");
+  writeFileSync(join(root,"clients","local-"+id+".pem"),keys.privateKey.export({type:"pkcs8",format:"pem"}),{mode:0o600});
+  writeFileSync(join(root,"trusted-local.pub"),keys.publicKey.export({type:"spki",format:"der"}).toString("base64"));
   const env = { ...process.env, HOME: home, SSH_CONNECTION: "" };
   const app = spawn(resolve("desktop/dist/linux-unpacked/pata-desktop"), ["--no-sandbox"], {env, stdio:"inherit"});
   let relay;
