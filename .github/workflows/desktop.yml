@@ -50,6 +50,10 @@ jobs:
       - name: Verify Apple Silicon application architecture
         if: env.PATA_CROSS_MAC_ARM64 == 'true'
         run: lipo desktop/dist/mac-arm64/Pata.app/Contents/MacOS/Pata -verify_arch arm64
+      - name: Require an installer for the target system
+        shell: bash
+        run: |
+          node -e "const ext = {win32:'.exe', darwin:'.dmg', linux:'.AppImage'}[process.platform]; if (!require('node:fs').readdirSync('desktop/dist').some(f => f.startsWith('Pata-') && f.endsWith(ext))) throw Error('Missing installer: ' + ext)"
       - uses: actions/upload-artifact@v4
         with:
           name: Pata-${{ matrix.runner }}
@@ -59,7 +63,7 @@ jobs:
             desktop/dist/*.AppImage
             desktop/dist/*.dmg
             desktop/dist/*.zip
-            desktop/dist/*.yml
+            desktop/dist/latest-*.yml
             desktop/dist/*.blockmap
       - name: Verify packaged tray and default permissions
         if: matrix.runner == 'ubuntu-24.04'
