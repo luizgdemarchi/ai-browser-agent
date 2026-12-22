@@ -3,12 +3,13 @@ const { join } = require("node:path");
 const { homedir } = require("node:os");
 const fs = require("node:fs");
 const { broker } = require("./broker.cjs");
+const autoLocal = require("./package.json").pataAutoLocal === true;
 const root = join(homedir(), ".pata");
 const resources = process.resourcesPath;
 const shortcut = "CommandOrControl+Shift+F12";
 let tray, control, timer, updateState = "Atualizações", updater, registered;
 const labels = {
-  "local/desktop": "Tela, mouse e teclado",
+  "local/desktop": autoLocal ? "Tela, mouse e teclado · até pausar" : "Tela, mouse e teclado",
   "local/chrome": "Perfis do Chrome",
   "remote/desktop": "SSH · Controle do computador",
   "remote/chrome": "SSH · Perfis do Chrome",
@@ -23,6 +24,7 @@ function menu() {
     label, type: "checkbox", checked: control.allowed(key),
     click: () => {
       if (control.allowed(key)) return control.stop(key);
+      if (autoLocal && key === "local/desktop") return control.allow(key);
       const answer = dialog.showMessageBoxSync({
         type: "warning", title: "Pata", message: label + " por 10 minutos?",
         detail: "Qualquer cliente conectado a este canal poderá agir com suas permissões. A tela pode conter dados privados.",
@@ -72,7 +74,7 @@ async function start() {
   const driver = join(resources, "driver", fs.readFileSync(join(resources, "driver", "entry.txt"), "utf8").trim());
   fs.accessSync(driver);
   tray = new Tray(join(resources, "icons", "icon-32.png"));
-  control = broker({ root, changed: menu, commands: {
+  control = broker({ root, autoLocal, changed: menu, commands: {
     desktop: [driver, ["mcp", "--direct"], process.env],
     chrome: [process.execPath, [join(resources, "plugin", "server.mjs")],
       { ...process.env, ELECTRON_RUN_AS_NODE: "1", AI_BROWSER_DESKTOP: "0" }],
