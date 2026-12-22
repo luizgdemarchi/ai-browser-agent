@@ -6,8 +6,8 @@
     "name": "Luiz Gabriel De Marchi Nascimento",
     "url": "https://github.com/luizgdemarchi"
   },
-  "homepage": "https://github.com/luizgdemarchi/ai-browser-agent",
-  "repository": "https://github.com/luizgdemarchi/ai-browser-agent",
+  "homepage": "https://github.com/luizgdemarchi/pata",
+  "repository": "https://github.com/luizgdemarchi/pata",
   "license": "MIT",
   "keywords": ["pata", "desktop", "browser", "chrome", "mcp", "automation", "extension"],
   "skills": "./skills/",
@@ -19,7 +19,7 @@
     "developerName": "Luiz Gabriel De Marchi Nascimento",
     "category": "Productivity",
     "capabilities": ["Instructions", "MCP"],
-    "websiteURL": "https://github.com/luizgdemarchi/ai-browser-agent",
+    "websiteURL": "https://github.com/luizgdemarchi/pata",
     "defaultPrompt": [
       "Open example.com in Chrome and tell me what is on the page.",
       "Open Calculator and verify that 6 × 7 equals 42.",
