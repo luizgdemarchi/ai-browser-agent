@@ -4,11 +4,9 @@
 
 O pata-desktop permite que o agente do Texugueiro veja a tela, use o mouse e o teclado e trabalhe nos aplicativos do computador. O controle do desktop dispensa a extensão do navegador.
 
-**[Baixar pata-desktop para Windows](https://github.com/luizgdemarchi/pata-desktop/releases/tag/pata-local-0.3.0-beta.4)** · [Parear o Texugueiro](docs/pareamento.md) · [Acesso remoto](docs/pata.md#usar-a-partir-de-outra-máquina)
+**[Baixar pata-desktop](https://github.com/luizgdemarchi/pata-desktop/releases)** · [Parear o Texugueiro](docs/pareamento.md) · [Acesso remoto](docs/pata.md#usar-a-partir-de-outra-máquina)
 
-> A Beta 4 exige pareamento. Substitua o aplicativo e o plugin das versões anteriores. Os instaladores de teste ainda não têm assinatura digital. Se o Windows exigir assinatura, aguarde a versão assinada.
-
-A Beta 4 ainda aparece como **Pata**. O nome público mudou para **pata-desktop**. O plugin local mantém o identificador `pata` e os pareamentos continuam em `~/.pata`.
+[Confira a assinatura Sigstore](docs/pata.md#distribuição) antes de abrir um instalador comunitário. Windows e macOS podem exigir certificados nativos. Respeite os bloqueios do sistema. A migração da Beta 4 é manual. O plugin mantém o identificador `pata` e os pareamentos continuam em `~/.pata`.
 
 ## Primeiro teste no Windows
 
@@ -19,9 +17,9 @@ A Beta 4 ainda aparece como **Pata**. O nome público mudou para **pata-desktop*
 
 O desktop local pareado fica disponível até uma pausa. Abrir o pata-desktop novamente reativa o acesso local pareado. Os canais SSH e de perfis do Chrome exigem autorização temporária separada. O pareamento identifica o plugin. Programas com os mesmos privilégios da sua conta podem executar o plugin ou ler sua chave.
 
-Em **Verificar atualizações**, confira a versão disponível e abra o GitHub para baixar o instalador compatível. A instalação da beta é manual.
+Em **Verificar atualizações**, confira a versão disponível e abra o GitHub para baixar o instalador compatível. A instalação é manual.
 
-Os pacotes antigos de macOS e Linux são anteriores ao pareamento obrigatório. Não os use para obter as proteções da Beta 4.
+No macOS e Linux, use a versão comunitária com pareamento e autorize o canal na bandeja por dez minutos. Evite a Beta 1, que antecede o pareamento.
 
 <details>
 <summary>Opcional · Usar a extensão com vários perfis do Chrome</summary>

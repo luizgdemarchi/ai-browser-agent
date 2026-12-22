@@ -41,3 +41,10 @@ it.each([["win32","Windows","exe"],["darwin","macOS","dmg"],["linux","Linux","Ap
       }});
     expect(next).toMatchObject({name,version:"0.3.0"});
   });
+
+it("lets paired Windows installations discover stable v tags", async () => {
+  const stable = {tag_name:"v0.3.0", prerelease:false,
+    assets:[{state:"uploaded",name:"Pata-0.3.0-Windows-x64.exe"}]};
+  await expect(check([current,stable])).resolves.toMatchObject({version:"0.3.0"});
+  await expect(check([stable],"0.3.0")).resolves.toBeNull();
+});
