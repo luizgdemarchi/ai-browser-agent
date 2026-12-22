@@ -1,7 +1,7 @@
-name: Pata Local beta 2
+name: Pata Local beta 3
 on:
   push:
-    branches: [dist/pata-local-beta2]
+    branches: [dist/pata-local-beta3]
     paths: [.github/workflows/pata-beta.yml]
 permissions:
   actions: read
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 8c210275878125d2f3dd678bf91b2a10c20c0775
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -31,7 +31,7 @@ jobs:
       - run: npm ci --prefix desktop --ignore-scripts
       - name: Set local access for this build only
         working-directory: desktop
-        run: node -e "let p=require('./package.json');p.pataAutoLocal=true;p.version='0.3.0-beta.2';require('fs').writeFileSync('package.json',JSON.stringify(p))"
+        run: node -e "let p=require('./package.json');p.pataAutoLocal=true;p.version='0.3.0-beta.3';require('fs').writeFileSync('package.json',JSON.stringify(p))"
       - name: Build unsigned desktop installer
         working-directory: desktop
         shell: pwsh
@@ -52,12 +52,12 @@ jobs:
             @"
           [Setup]
           AppName=Pata
-          AppVersion=0.3.0-beta.2
+          AppVersion=0.3.0-beta.3
           AppId=com.luizgdemarchi.pata
           DefaultDirName={localappdata}\Programs\Pata
           PrivilegesRequired=lowest
           OutputDir=dist
-          OutputBaseFilename=Pata-0.3.0-beta.2-win-$arch
+          OutputBaseFilename=Pata-0.3.0-beta.3-win-$arch
           UninstallDisplayIcon={app}\Pata.exe
           Compression=lzma/fast
           [Files]
@@ -90,9 +90,10 @@ jobs:
             const fs = require('node:fs')
             const repo = context.repo
             const {data: draft} = await github.rest.repos.createRelease({...repo,
-              target_commitish: context.sha, tag_name:'pata-local-0.3.0-beta.2',draft:true,prerelease:true,
-              name:'Pata Local · Windows · Beta 2 com acesso automático',
+              target_commitish: context.sha, tag_name:'pata-local-0.3.0-beta.3',draft:true,prerelease:true,
+              name:'Pata Local · Windows · Beta 3 com verificação de atualizações',
               body:[
+                'Na bandeja, selecione **Verificar atualizações** para consultar versões do Pata Local compatíveis com seu computador. A instalação continua manual.',
                 '**Ao abrir este aplicativo, qualquer cliente com acesso ao canal local pode ver a tela, clicar e digitar, sem confirmação nem prazo.** Use apenas no seu próprio PC e em uma conta de confiança.',
                 'Feche a versão anterior em Sair antes de instalar. Escolha x64 para Intel/AMD ou arm64 para Windows ARM. Abra o Pata e use o plugin local do Texugueiro. Dispensa extensão de navegador.',
                 'Parar tudo, Ctrl+Shift+F12 (se disponível), bloqueio e suspensão interrompem o acesso. Para retomar, clique em Tela, mouse e teclado ou saia e abra o Pata de novo. O SSH e os perfis do navegador continuam bloqueados por padrão.',
@@ -103,7 +104,7 @@ jobs:
               const files=fs.readdirSync(dir).filter(f=>f.endsWith('.exe'))
               if(files.length!==1)throw Error('Instalador ausente')
               const data=fs.readFileSync(dir+'/'+files[0])
-              const name='Pata-Local-0.3.0-beta.2-Windows-'+arch+'.exe'
+              const name='Pata-Local-0.3.0-beta.3-Windows-'+arch+'.exe'
               const {data:asset}=await github.rest.repos.uploadReleaseAsset({...repo,release_id:draft.id,name,data,headers:{'content-type':'application/octet-stream','content-length':data.length}})
               if(asset.digest!=='sha256:'+require('node:crypto').createHash('sha256').update(data).digest('hex'))throw Error('Hash divergente')
             }
