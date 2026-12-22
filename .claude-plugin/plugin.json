@@ -7,8 +7,8 @@
     "name": "Luiz Gabriel De Marchi Nascimento",
     "url": "https://github.com/luizgdemarchi"
   },
-  "homepage": "https://github.com/luizgdemarchi/ai-browser-agent",
-  "repository": "https://github.com/luizgdemarchi/ai-browser-agent",
+  "homepage": "https://github.com/luizgdemarchi/pata",
+  "repository": "https://github.com/luizgdemarchi/pata",
   "license": "MIT",
   "keywords": ["pata", "desktop", "browser", "chrome", "mcp", "automation", "extension"],
   "mcpServers": {
