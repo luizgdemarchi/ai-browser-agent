@@ -16,7 +16,7 @@
       {"from":"../plugin","to":"plugin"},
       {"from":"driver","to":"driver"}
     ],
-    "publish":{"provider":"github","owner":"luizgdemarchi","repo":"pata"},
+    "publish":{"provider":"github","owner":"luizgdemarchi","repo":"pata-desktop"},
     "artifactName":"Pata-${version}-${os}-${arch}.${ext}",
     "win":{"target":"nsis"},
     "mac":{"target":["dmg","zip"],"category":"public.app-category.productivity"},
