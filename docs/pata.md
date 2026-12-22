@@ -1,8 +1,8 @@
-# Pata no Texugueiro
+# pata-desktop no Texugueiro
 
 ## Usar no próprio computador
 
-Para o Pata Local no Windows, siga o [guia de instalação e pareamento da Beta 4](pareamento.md). Essa versão libera o controle do desktop local somente após o primeiro pareamento. Use **Revogar acesso local** antes de trocar o plugin.
+Para o pata-desktop no Windows, siga o [guia de instalação e pareamento da Beta 4](pareamento.md). Essa versão libera o controle do desktop local somente após o primeiro pareamento. Use **Revogar acesso local** antes de trocar o plugin.
 
 O controle do desktop pode interagir com todas as janelas visíveis, inclusive o navegador. A lista de domínios da extensão vale apenas para as ferramentas da extensão. Desative servidores diretos antigos que funcionem fora da bandeja. **Parar tudo** interrompe as conexões gerenciadas e não desfaz ações já executadas.
 
@@ -10,7 +10,7 @@ O histórico em `~/.pata/history.json` guarda até 100 registros de horários, c
 
 ## Usar a partir de outra máquina
 
-O [plugin Pata remoto](https://github.com/luizgdemarchi/pata/tree/pata-local-0.3.0-beta.4/integrations/texugueiro-ssh) usa OpenSSH. Requer uma conexão privada já autorizada até o PC e uma chave dedicada. O Pata não altera o servidor SSH, não abre portas públicas e não aceita senhas interativas. Não compartilhe a chave privada no chat.
+O [plugin pata-desktop remoto](https://github.com/luizgdemarchi/pata/tree/pata-local-0.3.0-beta.4/integrations/texugueiro-ssh) usa OpenSSH. Requer uma conexão privada já autorizada até o PC e uma chave dedicada. O pata-desktop não altera o servidor SSH, não abre portas públicas e não aceita senhas interativas. Não compartilhe a chave privada no chat.
 
 No PC, salve [relay.cjs](../integrations/texugueiro/relay.cjs) em um caminho estável. Configure a chave pública no OpenSSH do mesmo usuário da bandeja com comando forçado. Em sistemas com suporte a `restrict`, o formato de uma linha de `authorized_keys` é
 

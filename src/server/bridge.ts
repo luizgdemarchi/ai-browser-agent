@@ -378,7 +378,7 @@ export function createBridge(options: BridgeOptions): Bridge {
   function notConnected(): ToolError {
     return new ToolError(
       "NOT_CONNECTED",
-      "The browser extension is not connected. Open Chrome, check that the Pata extension is installed and paired (see README).",
+      "The browser extension is not connected. Open Chrome, check that the pata-desktop extension is installed and paired (see README).",
     );
   }
 
@@ -391,7 +391,7 @@ export function createBridge(options: BridgeOptions): Bridge {
     const refusedError = () =>
       new ToolError(
         "NOT_CONNECTED",
-        `Another Pata server owns port ${port} and refused this server's token. Make both use the same AI_BROWSER_HOME.`,
+        `Another pata-desktop server owns port ${port} and refused this server's token. Make both use the same AI_BROWSER_HOME.`,
       );
     let timer: NodeJS.Timeout | undefined;
     let watcher: NodeJS.Timeout | undefined;
@@ -403,7 +403,7 @@ export function createBridge(options: BridgeOptions): Bridge {
             ? refusedError()
             : new ToolError(
                 "NOT_CONNECTED",
-                `Could not reach or start the Pata server on 127.0.0.1:${port}. Another program may be using the port; set AI_BROWSER_PORT.`,
+                `Could not reach or start the pata-desktop server on 127.0.0.1:${port}. Another program may be using the port; set AI_BROWSER_PORT.`,
               ),
         );
       }, ms);

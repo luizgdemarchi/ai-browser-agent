@@ -1,7 +1,7 @@
 const repo = "luizgdemarchi/pata";
 const releasesUrl = "https://github.com/" + repo + "/releases";
 
-// Pata publishes numeric versions and numbered betas. Stable sorts after beta.
+// pata-desktop publishes numeric versions and numbered betas. Stable sorts after beta.
 function parts(version) {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/.exec(version);
   if (!match) return null;
@@ -19,7 +19,7 @@ async function checkUpdates({ version, autoLocal, platform = process.platform, a
   const ext = { win32:"exe", linux:"AppImage", darwin:"dmg" }[platform];
   if (!current || !system || !["arm64","x64"].includes(arch)) throw Error("Unsupported build");
   const response = await request("https://api.github.com/repos/" + repo + "/releases?per_page=100", {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "Pata/" + version },
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "pata-desktop/" + version },
     signal: AbortSignal.timeout(12000), redirect: "error",
   });
   if (!response.ok) throw Error("GitHub " + response.status);

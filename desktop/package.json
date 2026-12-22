@@ -1,7 +1,7 @@
 {
   "name": "pata-desktop",
   "version": "0.3.0",
-  "description": "Controle da sessão local do Pata",
+  "description": "Controle da sessão local do pata-desktop",
   "author": "Luiz Gabriel De Marchi Nascimento",
   "main": "main.cjs",
   "private": true,
@@ -9,7 +9,7 @@
   "devDependencies": {"electron":"44.11.1","electron-builder":"^26.0.12"},
   "build": {
     "appId":"com.luizgdemarchi.pata",
-    "productName":"Pata",
+    "productName":"pata-desktop",
     "files":["*.cjs","package.json"],
     "extraResources":[
       {"from":"../src/extension/icons","to":"icons"},

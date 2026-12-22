@@ -10,7 +10,7 @@ export interface IconState {
   title: string;
 }
 
-const NAME = "Pata";
+const NAME = "pata-desktop";
 
 export function iconState(enabled: boolean, connected: boolean): IconState {
   if (!enabled) {

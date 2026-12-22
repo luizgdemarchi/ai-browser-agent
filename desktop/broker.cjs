@@ -70,7 +70,7 @@ function broker({ root, commands, autoLocal = false, changed = () => {}, now = D
           const valid = msg.method === "tools/call" && typeof name === "string" && /^[\w.-]{1,128}$/.test(name);
           if (!valid || !allowed(key)) {
             if (msg.id !== undefined) socket.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id,
-              error: { code: -32001, message: "Acesso negado. Confira as permissões na bandeja do Pata." } }) + "\n");
+              error: { code: -32001, message: "Acesso negado. Confira as permissões na bandeja do pata-desktop." } }) + "\n");
             if (valid) log("Bloqueado · " + key);
             continue;
           }

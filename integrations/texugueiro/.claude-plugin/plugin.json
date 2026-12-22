@@ -1,6 +1,7 @@
 {
   "name": "pata",
-  "description": "Pata — controle do computador e dos perfis do Chrome pela bandeja.",
+  "displayName": "pata-desktop",
+  "description": "pata-desktop — controle do computador e dos perfis do Chrome pela bandeja.",
   "version": "0.3.0",
   "mcpServers": {
     "pata-desktop": {"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/relay.cjs","desktop"]},

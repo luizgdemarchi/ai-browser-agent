@@ -29,15 +29,15 @@ function pairingItem(source) {
           return menu();
         }
         const answer = dialog.showMessageBoxSync({
-          type: "warning", title: "Pata", message: "Parear cliente " + name + " · " + code + "?",
+          type: "warning", title: "pata-desktop", message: "Parear cliente " + name + " · " + code + "?",
           detail: "Confira o código no arquivo " + join(root, "clients", source + "-codigo.txt") +
             ". Cancele se não iniciou esta conexão ou se o código for diferente." +
-            (source === "local" && autoLocal ? " Este cliente poderá controlar a tela, o mouse e o teclado ao abrir o Pata." : ""),
+            (source === "local" && autoLocal ? " Este cliente poderá controlar a tela, o mouse e o teclado ao abrir o pata-desktop." : ""),
           buttons: ["Cancelar", "Parear"], defaultId: 0, cancelId: 0,
         });
         if (answer === 1 && !control.approve(source, code))
-          dialog.showErrorBox("Pata", "Pedido expirado. Inicie uma nova conexão.");
-      } catch { dialog.showErrorBox("Pata", "Não foi possível salvar a alteração. Verifique a pasta .pata."); }
+          dialog.showErrorBox("pata-desktop", "Pedido expirado. Inicie uma nova conexão.");
+      } catch { dialog.showErrorBox("pata-desktop", "Não foi possível salvar a alteração. Verifique a pasta .pata."); }
     },
   };
 }
@@ -45,7 +45,7 @@ function menu() {
   if (!tray || !control) return;
   const active = Object.keys(labels).some(control.allowed);
   const status = active ? "Acesso liberado" : control.paired("local") ? "Pausado" : "Aguardando pareamento";
-  tray.setToolTip("Pata · " + status);
+  tray.setToolTip("pata-desktop · " + status);
   tray.setImage(nativeImage.createFromPath(join(resources, "icons", active ? "icon-active-32.png" : "icon-32.png")).resize({ width: 20, height: 20 }));
   const items = Object.entries(labels).map(([key, label]) => ({
     label, enabled: control.paired(key.split("/")[0]), type: "checkbox", checked: control.allowed(key),
@@ -53,7 +53,7 @@ function menu() {
       if (control.allowed(key)) return control.stop(key);
       if (autoLocal && key === "local/desktop") return control.allow(key);
       const answer = dialog.showMessageBoxSync({
-        type: "warning", title: "Pata", message: label + " por 10 minutos?",
+        type: "warning", title: "pata-desktop", message: label + " por 10 minutos?",
         detail: "O cliente pareado com este canal poderá agir com suas permissões. A tela pode conter dados privados.",
         buttons: ["Cancelar", "Permitir"], defaultId: 0, cancelId: 0,
       });
@@ -61,7 +61,7 @@ function menu() {
     },
   }));
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Pata · " + status, enabled: false },
+    { label: "pata-desktop · " + status, enabled: false },
     { label: "Parar tudo", ...(registered ? { accelerator: shortcut } : {}), click: () => control.stop() },
     { type: "separator" }, pairingItem("local"), pairingItem("remote"),
     { type: "separator" }, ...items,
@@ -91,18 +91,18 @@ async function manualCheck() {
         message: "Nova versão disponível · " + next.version,
         detail: "Versão instalada: " + version + "\nNa página da versão, baixe " + next.name,
         url: next.url,
-      } : { message: "O Pata está atualizado", detail: "Versão instalada: " + version };
+      } : { message: "O pata-desktop está atualizado", detail: "Versão instalada: " + version };
     } catch {
       info = { message: "Não foi possível verificar atualizações",
         detail: "Versão instalada: " + version + "\nConfira a conexão ou consulte as versões no GitHub.", url: releasesUrl };
     }
     const { response } = await dialog.showMessageBox({
-      title: "Pata", message: info.message, detail: info.detail,
+      title: "pata-desktop", message: info.message, detail: info.detail,
       buttons: info.url ? ["Fechar", "Abrir no GitHub"] : ["Fechar"], cancelId: 0, defaultId: 0,
     });
     if (response === 1 && info.url) await shell.openExternal(info.url);
   } catch {
-    dialog.showErrorBox("Pata", "Não foi possível abrir a página de versões. " + releasesUrl);
+    dialog.showErrorBox("pata-desktop", "Não foi possível abrir a página de versões. " + releasesUrl);
   } finally {
     checking = false;
     if (tray && !tray.isDestroyed()) menu();
@@ -119,7 +119,7 @@ function updates() {
   updater.on("error", () => console.error("Falha na atualização automática."));
   updater.on("update-downloaded", () => {
     control.stop();
-    if (dialog.showMessageBoxSync({ message: "Reiniciar para atualizar o Pata?", buttons: ["Depois", "Reiniciar"], cancelId: 0 }) === 1)
+    if (dialog.showMessageBoxSync({ message: "Reiniciar para atualizar o pata-desktop?", buttons: ["Depois", "Reiniciar"], cancelId: 0 }) === 1)
       updater.quitAndInstall();
   });
   const check = () => updater.checkForUpdates().catch(() => {});
@@ -144,7 +144,7 @@ async function start() {
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(start).catch(error => {
-  dialog.showErrorBox("Pata", error.message);
+  dialog.showErrorBox("pata-desktop", error.message);
   app.quit();
 });
 app.on("window-all-closed", () => {});
