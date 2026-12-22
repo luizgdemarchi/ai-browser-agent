@@ -30,10 +30,10 @@ async function checkUpdates({ version, autoLocal, platform = process.platform, a
     if (release.draft || typeof release.tag_name !== "string") continue;
     const tag = release.tag_name;
     const next = tag.startsWith(prefix) ? tag.slice(prefix.length)
-      : !autoLocal && tag.startsWith("v") ? tag.slice(1) : "";
+      : tag.startsWith("v") ? tag.slice(1) : "";
     const numbers = parts(next);
     if (!numbers || (current[3] === Infinity && (release.prerelease || numbers[3] !== Infinity))) continue;
-    const name = (autoLocal ? "Pata-Local-" : "Pata-") + next + "-" + system + "-" + arch + "." + ext;
+    const name = (autoLocal && !tag.startsWith("v") ? "Pata-Local-" : "Pata-") + next + "-" + system + "-" + arch + "." + ext;
     if (!release.assets?.some(asset => asset.state === "uploaded" && asset.name === name)) continue;
     if (!best || newer(numbers, best.numbers)) best = { numbers, version: next, name, url: releasesUrl + "/tag/" + tag };
   }
