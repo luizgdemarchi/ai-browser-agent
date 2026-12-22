@@ -20,6 +20,12 @@ No macOS e Linux, abra o aplicativo na sessão gráfica e use `~/.pata/clients/l
 
 O SSH exige o [comando restrito](pata.md#usar-a-partir-de-outra-máquina) com o novo relay, pareamento separado pelo item **Parear cliente SSH** e autorização temporária. Confira `remote-codigo.txt` no computador de destino. Nunca reutilize versões antigas do relay.
 
+## Retomar sem reconectar o MCP
+
+Atualize o [plugin local](../integrations/texugueiro) pela branch `main` e reinicie o cliente MCP uma vez. Se configurou o Claude Code manualmente, substitua o [relay.cjs](../integrations/texugueiro/relay.cjs) no mesmo caminho indicado na segunda linha de `local-codigo.txt`. Mudar o caminho muda a identidade do plugin e exige novo pareamento. A correção funciona com o aplicativo 0.3.0.
+
+Depois da primeira conexão, o plugin mantém a conversa ativa quando o driver cai ou a bandeja pausa. Após bloquear, suspender ou usar **Parar tudo**, marque **Tela, mouse e teclado** para voltar a autorizar o acesso. Se você saiu do aplicativo, abra-o novamente. O próximo pedido inicia uma nova sessão autenticada. Confira a tela antes de repetir uma ação interrompida, pois ela pode ter sido executada. A revogação continua exigindo pareamento. Esse comportamento vale para o desktop local, sem alterar SSH e Chrome.
+
 ## Limites
 
 A bandeja verifica uma assinatura Ed25519 por conexão, vinculada ao canal e a um desafio aleatório. Somente a chave pública aprovada fica na lista de confiança. Não envie arquivos da pasta `.pata` pelo chat. Em especial, os arquivos PEM de `clients` são chaves privadas.
