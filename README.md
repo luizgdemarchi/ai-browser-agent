@@ -4,7 +4,7 @@
 
 O pata-desktop permite que o agente do Texugueiro veja a tela, use o mouse e o teclado e trabalhe nos aplicativos do computador. O controle do desktop dispensa a extensão do navegador.
 
-**[Baixar pata-desktop para Windows](https://github.com/luizgdemarchi/pata/releases/tag/pata-local-0.3.0-beta.4)** · [Parear o Texugueiro](docs/pareamento.md) · [Acesso remoto](docs/pata.md#usar-a-partir-de-outra-máquina)
+**[Baixar pata-desktop para Windows](https://github.com/luizgdemarchi/pata-desktop/releases/tag/pata-local-0.3.0-beta.4)** · [Parear o Texugueiro](docs/pareamento.md) · [Acesso remoto](docs/pata.md#usar-a-partir-de-outra-máquina)
 
 > A Beta 4 exige pareamento. Substitua o aplicativo e o plugin das versões anteriores. Os instaladores de teste ainda não têm assinatura digital. Se o Windows exigir assinatura, aguarde a versão assinada.
 
@@ -30,7 +30,7 @@ Os pacotes antigos de macOS e Linux são anteriores ao pareamento obrigatório. 
 
 Imagine que o Chrome já está conectado às contas pessoal e profissional. Para abrir uma página na conta profissional, pareie os dois perfis uma vez e escolha o código correspondente em cada conversa.
 
-1. Com o pata-desktop aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/pata/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
+1. Com o pata-desktop aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/pata-desktop/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
 2. Em cada perfil do Chrome 116 ou superior, abra `chrome://extensions`, ative **Modo do desenvolvedor**, escolha **Carregar sem compactação** e selecione a pasta que contém `manifest.json`.
 3. Abra **Opções** da extensão. Copie o conteúdo de `~/.ai-browser-agent/token` ou, no Windows, `%USERPROFILE%\.ai-browser-agent\token`. Cole no campo de token e clique em **Salvar token**. Use o mesmo token nos dois perfis e mantenha-o fora do chat.
 4. Ligue a extensão em cada perfil. O indicador `ON` confirma a conexão. Anote o código mostrado no perfil profissional e substitua o exemplo abaixo.
@@ -71,14 +71,14 @@ Com Node.js 24 no PATH, escolha um dos clientes e abra uma sessão nova depois d
 **Claude Code**
 
 ```text
-/plugin marketplace add luizgdemarchi/pata
+/plugin marketplace add luizgdemarchi/pata-desktop
 /plugin install ai-browser-agent@ai-browser-agent
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add luizgdemarchi/pata
+codex plugin marketplace add luizgdemarchi/pata-desktop
 codex plugin add ai-browser-agent@ai-browser-agent
 ```
 
