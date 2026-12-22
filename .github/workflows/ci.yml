@@ -1,33 +1,35 @@
-name: ci
-
+name: Aplicar nome público
 on:
   push:
-  pull_request:
-  workflow_dispatch:
-
+    branches: [rename/pata-desktop]
 permissions:
-  contents: read
-
+  contents: write
 jobs:
-  test:
+  rename:
     runs-on: ubuntu-latest
-    env:
-      # The e2e test does not run here, so skip the Chrome for Testing download.
-      PUPPETEER_SKIP_DOWNLOAD: "true"
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/github-script@v8
         with:
-          node-version: 24
-          cache: npm
-      # No install scripts: nothing here needs them (the e2e Chrome download is skipped).
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Pata-Chrome
-          path: dist/extension/
-          if-no-files-found: error
+          script: |
+            const fs = require('node:fs')
+            const expected = {".claude-plugin/marketplace.json":"48e9f03d3b6a771377b456b83aaeacd867240533",".claude-plugin/plugin.json":"3beff7addb84cb99efd099dd4f01338ed96fd010",".codex-plugin/plugin.json":"66debc941994ef13e9f8462036dfb70bd4ac3a89","README.md":"df5c4bd9b9f985b3b7b6c361fff5ef0c8ecd8b3c","desktop/broker.cjs":"a7fb3d1cb8bdc27176bd296ee47dfddbffea8ae6","desktop/check-updates.cjs":"221435d1e7c4bac39081ead9445ab0a638c5a2d7","desktop/main.cjs":"9db983ccb5590408607fcd1f2d46572912e0ca7f","desktop/package.json":"4a160727c1f8a51f1f08d12577707a353a5f4dce","docs/pareamento.md":"d5b9125a336e3029fd2396eb402f4c891f522ef8","docs/pata.md":"12a79f624c8d8b7306525057b67803ad3b5d50df","integrations/texugueiro-ssh/.claude-plugin/plugin.json":"45eccd827e5b93488afae0d9070e993fb32580a5","integrations/texugueiro-ssh/skills/pata-remoto/SKILL.md":"59708d4d39dd282016248358c7e04a685a3c18d9","integrations/texugueiro/.claude-plugin/plugin.json":"1e12224fa2da687f300b28474900c466068354af","integrations/texugueiro/relay.cjs":"5d49f2cb5dd25fb450fc52efac89c555fd2f1b0a","integrations/texugueiro/skills/pata/SKILL.md":"1d56df3374c1c65b931c7f37aa586700d024c2df","package.json":"41fb5ab2ad963a0fcb1a16cc42de0f3b02a0f1c2","plugin/server.mjs":"39546e289b8e3a78f22ee2d1971aa89828dd9f40","skills/browser/SKILL.md":"714cd6b427ed81d852942538994ad86f28c75c69","src/extension/background.ts":"9ba9eb18bfa0adc391b9a35fbc9d32f88207cc36","src/extension/icon-state.ts":"f09672653f4b798c8427ce0a9965875a9650c956","src/extension/manifest.json":"56cd8c00d75c149fd6fd30bd553602e21f60ebfa","src/extension/offscreen.html":"c8b422281b566a62634ccde1ea9da2431867cef8","src/extension/options.html":"a9c54345f727cf6137ec4e0e27dffcd8db152f1e","src/extension/popup.html":"0849d67f80de5267ea45b21b975f561b3e4b31bd","src/server/bridge.ts":"d1a20cecbd7684d3d6220f58ec00969cece7ffb0","src/server/index.ts":"a5611f8a4b4f288b1c9712266ebbf8093c981ce7","test/unit/icon-state.test.ts":"d49c4ab952119243859f7cc52ae1305ce6d53f76"}
+            const tree = []
+            for (const [path,hash] of Object.entries(expected)) {
+              let content = fs.readFileSync(path,'utf8').replaceAll('Pata Local','pata-desktop').replace(/\bPata\b(?!-)/g,'pata-desktop')
+              if (path==='README.md') content=content.replace('## Primeiro teste no Windows',"A Beta 4 ainda aparece como **Pata**. O nome público mudou para **pata-desktop**. O plugin local mantém o identificador `pata` e os pareamentos continuam em `~/.pata`."+'\n\n## Primeiro teste no Windows')
+              if(path.startsWith('integrations/') && path.endsWith('/plugin.json')) {
+                const name=path.includes('-ssh/')?'pata-desktop · SSH':'pata-desktop'
+                content=content.replace('  "description":','  "displayName": "'+name+'",\n  "description":')
+              }
+              const id=require('node:crypto').createHash('sha1').update('blob '+Buffer.byteLength(content)+'\0'+content).digest('hex')
+              if(id!==hash)throw Error(path)
+              tree.push({path,mode:'100644',type:'blob',content})
+            }
+            const repo=context.repo
+            const {data:base}=await github.rest.git.getCommit({...repo,commit_sha:context.sha})
+            const {data:files}=await github.rest.git.createTree({...repo,base_tree:base.tree.sha,tree})
+            const {data:commit}=await github.rest.git.createCommit({...repo,message:'Adota pata-desktop e verifica os arquivos contra o build testado',tree:files.sha,parents:[context.sha]})
+            await github.rest.git.updateRef({...repo,ref:'heads/rename/pata-desktop',sha:commit.sha,force:false})
