@@ -23,4 +23,4 @@ readline.createInterface({input:child.stdout}).on("line", line => {
     child.kill();
   }
 });
-send("initialize",1,{protocolVersion:"2025-06-18", capabilities:{}, clientInfo:{name:"pata",version:"0.3.0"}});
+send("initialize",1,{protocolVersion:"2025-06-18", capabilities:{}, clientInfo:{name:"pata",version:require("./package.json").version}});

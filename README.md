@@ -15,11 +15,17 @@ O pata-desktop permite que o agente do Texugueiro veja a tela, use o mouse e o t
 3. Abra outra conversa no Texugueiro e peça “Abra a Calculadora, faça 6 × 7 e leia o resultado”. Confira **42** na tela.
 4. Use **Parar tudo** na bandeja ou **Ctrl+Shift+F12** quando o atalho estiver disponível. Para remover a confiança salva, escolha **Revogar acesso local**.
 
-O desktop local pareado fica disponível até uma pausa. Abrir o pata-desktop novamente reativa o acesso local pareado. Os canais SSH e de perfis do Chrome exigem autorização temporária separada. O pareamento identifica o plugin. Programas com os mesmos privilégios da sua conta podem executar o plugin ou ler sua chave.
+No pacote comunitário para Windows, o modo **Livre** libera o desktop local pareado até uma pausa e volta a liberá-lo ao abrir o aplicativo. Os canais SSH e de perfis do Chrome exigem autorização temporária separada. O pareamento identifica o plugin. Programas com os mesmos privilégios da sua conta podem executar o plugin ou ler sua chave.
 
 Em **Verificar atualizações**, confira a versão disponível e abra o GitHub para baixar o instalador compatível. A instalação é manual.
 
-No macOS e Linux, use a versão comunitária com pareamento e autorize o canal na bandeja por dez minutos. Evite a Beta 1, que antecede o pareamento.
+No macOS e Linux, autorize o canal na bandeja por dez minutos após parear. O guia de instalação indica o pacote para cada plataforma. [Instalação e pareamento](docs/pareamento.md)
+
+## Controles da versão 0.4.0
+
+Escolha **Assistente** para pedir uma leitura da tela enquanto você opera o computador. No Windows, escolha **Protegido** para revisar cada captura e cada ação em um aplicativo autorizado. **Livre** permite controlar a sessão e liberar Chrome ou SSH. Trocar de modo pausa as conexões.
+
+Na bandeja, **Máscaras de captura** cobre áreas fixas escolhidas por você. **Comandos locais → Estado do acesso** mostra se o desktop está liberado. O guia inclui instruções para testar uma máscara, recusar um clique e interromper uma sessão. [Modos, comandos e teste prático](docs/pata.md#modos-de-uso)
 
 <details>
 <summary>Opcional · Usar a extensão com vários perfis do Chrome</summary>
@@ -28,7 +34,7 @@ No macOS e Linux, use a versão comunitária com pareamento e autorize o canal n
 
 Imagine que o Chrome já está conectado às contas pessoal e profissional. Para abrir uma página na conta profissional, pareie os dois perfis uma vez e escolha o código correspondente em cada conversa.
 
-1. Com o pata-desktop aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/pata-desktop/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
+1. Com o pata-desktop em modo Livre, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/pata-desktop/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
 2. Em cada perfil do Chrome 116 ou superior, abra `chrome://extensions`, ative **Modo do desenvolvedor**, escolha **Carregar sem compactação** e selecione a pasta que contém `manifest.json`.
 3. Abra **Opções** da extensão. Copie o conteúdo de `~/.ai-browser-agent/token` ou, no Windows, `%USERPROFILE%\.ai-browser-agent\token`. Cole no campo de token e clique em **Salvar token**. Use o mesmo token nos dois perfis e mantenha-o fora do chat.
 4. Ligue a extensão em cada perfil. O indicador `ON` confirma a conexão. Anote o código mostrado no perfil profissional e substitua o exemplo abaixo.
