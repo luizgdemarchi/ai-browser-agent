@@ -22,7 +22,7 @@ jobs:
               if (path==='README.md') content=content.replace('## Primeiro teste no Windows',"A Beta 4 ainda aparece como **Pata**. O nome público mudou para **pata-desktop**. O plugin local mantém o identificador `pata` e os pareamentos continuam em `~/.pata`."+'\n\n## Primeiro teste no Windows')
               if(path.startsWith('integrations/') && path.endsWith('/plugin.json')) {
                 const name=path.includes('-ssh/')?'pata-desktop · SSH':'pata-desktop'
-                content=content.replace('  "description":','  "displayName": "'+name+'",\n  "description":')
+                content=content.replace(/("name": "[^"]+",)/,'$1\n  "displayName": "'+name+'",')
               }
               const id=require('node:crypto').createHash('sha1').update('blob '+Buffer.byteLength(content)+'\0'+content).digest('hex')
               if(id!==hash)throw Error(path)
