@@ -8,7 +8,7 @@ import { loadConfig } from "./config.js";
 import { registerTools } from "./tools.js";
 
 const desktopOnly = process.argv.includes("--desktop-only");
-const server = new McpServer({ title: "Pata", name: desktopOnly ? "ai-desktop" : "ai-browser-agent", version: VERSION });
+const server = new McpServer({ title: "pata-desktop", name: desktopOnly ? "ai-desktop" : "ai-browser-agent", version: VERSION });
 registerDesktop(server);
 
 function setupBrowser() {

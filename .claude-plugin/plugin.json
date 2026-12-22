@@ -1,8 +1,8 @@
 {
   "name": "ai-browser-agent",
-  "displayName": "Pata",
+  "displayName": "pata-desktop",
   "version": "0.3.0",
-  "description": "Pata lets AI agents control desktop apps and paired Chrome profiles through local MCP tools.",
+  "description": "pata-desktop lets AI agents control desktop apps and paired Chrome profiles through local MCP tools.",
   "author": {
     "name": "Luiz Gabriel De Marchi Nascimento",
     "url": "https://github.com/luizgdemarchi"

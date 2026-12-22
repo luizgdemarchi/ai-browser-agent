@@ -40844,7 +40844,7 @@ function createBridge(options) {
   function notConnected() {
     return new ToolError(
       "NOT_CONNECTED",
-      "The browser extension is not connected. Open Chrome, check that the Pata extension is installed and paired (see README)."
+      "The browser extension is not connected. Open Chrome, check that the pata-desktop extension is installed and paired (see README)."
     );
   }
   function timeoutError(tool) {
@@ -40853,7 +40853,7 @@ function createBridge(options) {
   async function connectedWithin(ms) {
     const refusedError = () => new ToolError(
       "NOT_CONNECTED",
-      `Another Pata server owns port ${port} and refused this server's token. Make both use the same AI_BROWSER_HOME.`
+      `Another pata-desktop server owns port ${port} and refused this server's token. Make both use the same AI_BROWSER_HOME.`
     );
     let timer;
     let watcher;
@@ -40863,7 +40863,7 @@ function createBridge(options) {
         reject(
           tokenRefused ? refusedError() : new ToolError(
             "NOT_CONNECTED",
-            `Could not reach or start the Pata server on 127.0.0.1:${port}. Another program may be using the port; set AI_BROWSER_PORT.`
+            `Could not reach or start the pata-desktop server on 127.0.0.1:${port}. Another program may be using the port; set AI_BROWSER_PORT.`
           )
         );
       }, ms);
@@ -41107,7 +41107,7 @@ function registerTools(server2, send) {
 
 // src/server/index.ts
 var desktopOnly = process.argv.includes("--desktop-only");
-var server = new McpServer({ title: "Pata", name: desktopOnly ? "ai-desktop" : "ai-browser-agent", version: VERSION });
+var server = new McpServer({ title: "pata-desktop", name: desktopOnly ? "ai-desktop" : "ai-browser-agent", version: VERSION });
 registerDesktop(server);
 function setupBrowser() {
   const config2 = loadConfig();

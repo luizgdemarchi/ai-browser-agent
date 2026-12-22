@@ -1,21 +1,23 @@
-# Pata
+# pata-desktop
 
 **As mãos da sua IA.**
 
-O Pata permite que o agente do Texugueiro veja a tela, use o mouse e o teclado e trabalhe nos aplicativos do computador. O controle do desktop dispensa a extensão do navegador.
+O pata-desktop permite que o agente do Texugueiro veja a tela, use o mouse e o teclado e trabalhe nos aplicativos do computador. O controle do desktop dispensa a extensão do navegador.
 
-**[Baixar Pata Local para Windows](https://github.com/luizgdemarchi/pata/releases/tag/pata-local-0.3.0-beta.4)** · [Parear o Texugueiro](docs/pareamento.md) · [Acesso remoto](docs/pata.md#usar-a-partir-de-outra-máquina)
+**[Baixar pata-desktop para Windows](https://github.com/luizgdemarchi/pata/releases/tag/pata-local-0.3.0-beta.4)** · [Parear o Texugueiro](docs/pareamento.md) · [Acesso remoto](docs/pata.md#usar-a-partir-de-outra-máquina)
 
 > A Beta 4 exige pareamento. Substitua o aplicativo e o plugin das versões anteriores. Os instaladores de teste ainda não têm assinatura digital. Se o Windows exigir assinatura, aguarde a versão assinada.
 
+A Beta 4 ainda aparece como **Pata**. O nome público mudou para **pata-desktop**. O plugin local mantém o identificador `pata` e os pareamentos continuam em `~/.pata`.
+
 ## Primeiro teste no Windows
 
-1. Feche o Pata anterior pelo menu **Sair**. Baixe o instalador **x64** para Intel ou AMD, ou **arm64** para Windows ARM.
-2. Abra o Pata e siga o [pareamento inicial](docs/pareamento.md). Confira o código antes de confiar no plugin. A primeira conexão é recusada até você confirmar.
+1. Feche o pata-desktop anterior pelo menu **Sair**. Baixe o instalador **x64** para Intel ou AMD, ou **arm64** para Windows ARM.
+2. Abra o pata-desktop e siga o [pareamento inicial](docs/pareamento.md). Confira o código antes de confiar no plugin. A primeira conexão é recusada até você confirmar.
 3. Abra outra conversa no Texugueiro e peça “Abra a Calculadora, faça 6 × 7 e leia o resultado”. Confira **42** na tela.
 4. Use **Parar tudo** na bandeja ou **Ctrl+Shift+F12** quando o atalho estiver disponível. Para remover a confiança salva, escolha **Revogar acesso local**.
 
-O desktop local pareado fica disponível até uma pausa. Abrir o Pata novamente reativa o acesso local pareado. Os canais SSH e de perfis do Chrome exigem autorização temporária separada. O pareamento identifica o plugin. Programas com os mesmos privilégios da sua conta podem executar o plugin ou ler sua chave.
+O desktop local pareado fica disponível até uma pausa. Abrir o pata-desktop novamente reativa o acesso local pareado. Os canais SSH e de perfis do Chrome exigem autorização temporária separada. O pareamento identifica o plugin. Programas com os mesmos privilégios da sua conta podem executar o plugin ou ler sua chave.
 
 Em **Verificar atualizações**, confira a versão disponível e abra o GitHub para baixar o instalador compatível. A instalação da beta é manual.
 
@@ -28,7 +30,7 @@ Os pacotes antigos de macOS e Linux são anteriores ao pareamento obrigatório. 
 
 Imagine que o Chrome já está conectado às contas pessoal e profissional. Para abrir uma página na conta profissional, pareie os dois perfis uma vez e escolha o código correspondente em cada conversa.
 
-1. Com o Pata aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/pata/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
+1. Com o pata-desktop aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/pata/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
 2. Em cada perfil do Chrome 116 ou superior, abra `chrome://extensions`, ative **Modo do desenvolvedor**, escolha **Carregar sem compactação** e selecione a pasta que contém `manifest.json`.
 3. Abra **Opções** da extensão. Copie o conteúdo de `~/.ai-browser-agent/token` ou, no Windows, `%USERPROFILE%\.ai-browser-agent\token`. Cole no campo de token e clique em **Salvar token**. Use o mesmo token nos dois perfis e mantenha-o fora do chat.
 4. Ligue a extensão em cada perfil. O indicador `ON` confirma a conexão. Anote o código mostrado no perfil profissional e substitua o exemplo abaixo.

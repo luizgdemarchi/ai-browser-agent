@@ -38,7 +38,7 @@ try {
   socket.setTimeout(6000, () => socket.destroy());
   socket.on("error", () => socket.destroy());
   socket.once("close", () => {
-    if (!ready) console.error("Confira o pareamento na bandeja do Pata. Código " + code);
+    if (!ready) console.error("Confira o pareamento na bandeja do pata-desktop. Código " + code);
     process.exit(ready ? 0 : 1);
   });
   function receive(chunk) {
@@ -63,6 +63,6 @@ try {
   }
   socket.on("data", receive);
 } catch {
-  console.error("Confira a instalação do Pata e as permissões da pasta pessoal.");
+  console.error("Confira a instalação do pata-desktop e as permissões da pasta pessoal.");
   process.exit(1);
 }

@@ -1,4 +1,4 @@
-name: Pata Local · Windows
+name: pata-desktop · Windows
 on:
   workflow_dispatch:
     inputs:
@@ -48,8 +48,8 @@ jobs:
           $arch = if ('${{ matrix.runner }}' -eq 'windows-11-arm') { 'arm64' } else { 'x64' }
           & .\node_modules\.bin\electron-builder.cmd --win nsis "--$arch" --publish never 2>&1 | Tee-Object -FilePath build.log
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $app = Get-ChildItem dist -Recurse -Filter Pata.exe | Select-Object -First 1
-          if (!$app) { throw 'Pata.exe missing' }
+          $app = Get-ChildItem dist -Recurse -Filter pata-desktop.exe | Select-Object -First 1
+          if (!$app) { throw 'pata-desktop.exe missing' }
           node -e "const asar=require('@electron/asar');const pkg=JSON.parse(asar.extractFile(process.argv[1],'package.json'));asar.extractFile(process.argv[1],'pairing.cjs');if(pkg.pataAutoLocal!==true)throw Error('Modo local ausente')" (Join-Path $app.DirectoryName 'resources/app.asar')
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $bytes = [IO.File]::ReadAllBytes($app.FullName)
@@ -60,19 +60,19 @@ jobs:
             if (!(Test-Path $compiler)) { throw 'No Inno Setup' }
             @"
           [Setup]
-          AppName=Pata
+          AppName=pata-desktop
           AppVersion=$env:PATA_VERSION
           AppId=com.luizgdemarchi.pata
           DefaultDirName={localappdata}\Programs\Pata
           PrivilegesRequired=lowest
           OutputDir=dist
           OutputBaseFilename=Pata-$env:PATA_VERSION-win-$arch
-          UninstallDisplayIcon={app}\Pata.exe
+          UninstallDisplayIcon={app}\pata-desktop.exe
           Compression=lzma/fast
           [Files]
           Source: "$($app.DirectoryName)\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
           [Icons]
-          Name: "{userprograms}\Pata"; Filename: "{app}\Pata.exe"
+          Name: "{userprograms}\pata-desktop"; Filename: "{app}\pata-desktop.exe"
           "@ | Set-Content installer.iss
             & $compiler installer.iss
           }
@@ -98,13 +98,13 @@ jobs:
             const version = process.env.PATA_VERSION
             const {data: draft} = await github.rest.repos.createRelease({...repo,
               target_commitish: context.sha, tag_name:'pata-local-'+version,draft:true,prerelease:true,
-              name:'Pata Local · Windows · '+version,
+              name:'pata-desktop · Windows · '+version,
               body:[
-                'Na bandeja, selecione **Verificar atualizações** para consultar versões do Pata Local compatíveis com seu computador. A instalação continua manual.',
+                'Na bandeja, selecione **Verificar atualizações** para consultar versões do pata-desktop compatíveis com seu computador. A instalação continua manual.',
                 '**Atualize o aplicativo e o plugin do Texugueiro.** A conexão fica bloqueada até o primeiro pareamento. [Instruções de instalação e revogação](https://github.com/luizgdemarchi/pata/blob/'+context.sha+'/docs/pareamento.md).',
                 'Cada conexão requer uma prova de posse da chave pareada. Processos na mesma conta do Windows ainda podem executar o plugin ou ter acesso à chave. Use uma conta de confiança.',
-                'Feche a versão anterior em Sair antes de instalar. Escolha x64 para Intel/AMD ou arm64 para Windows ARM. Abra o Pata e use o plugin local do Texugueiro. Dispensa extensão de navegador.',
-                'Parar tudo, Ctrl+Shift+F12 (se disponível), bloqueio e suspensão interrompem o acesso. Para retomar, clique em Tela, mouse e teclado ou saia e abra o Pata de novo. O SSH e os perfis do navegador continuam bloqueados por padrão.',
+                'Feche a versão anterior em Sair antes de instalar. Escolha x64 para Intel/AMD ou arm64 para Windows ARM. Abra o pata-desktop e use o plugin local do Texugueiro. Dispensa extensão de navegador.',
+                'Parar tudo, Ctrl+Shift+F12 (se disponível), bloqueio e suspensão interrompem o acesso. Para retomar, clique em Tela, mouse e teclado ou saia e abra o pata-desktop de novo. O SSH e os perfis do navegador continuam bloqueados por padrão.',
                 'Versão experimental sem assinatura e sem atualizações automáticas. Se o sistema exigir assinatura, aguarde uma versão assinada.'
               ].join('\\n\\n')})
             for (const [runner,arch] of [['windows-2025','x64'],['windows-11-arm','arm64']]) {
