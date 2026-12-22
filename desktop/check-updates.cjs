@@ -34,8 +34,9 @@ async function checkUpdates({ version, autoLocal, platform = process.platform, a
     const numbers = parts(next);
     if (!numbers || (current[3] === Infinity && (release.prerelease || numbers[3] !== Infinity))) continue;
     const name = (autoLocal && !tag.startsWith("v") ? "Pata-Local-" : "Pata-") + next + "-" + system + "-" + arch + "." + ext;
-    if (!release.assets?.some(asset => asset.state === "uploaded" && asset.name === name)) continue;
-    if (!best || newer(numbers, best.numbers)) best = { numbers, version: next, name, url: releasesUrl + "/tag/" + tag };
+    const asset = release.assets?.find(asset => asset.state === "uploaded" && asset.name === name);
+    if (!asset) continue;
+    if (!best || newer(numbers, best.numbers)) best = { numbers, digest: asset.digest, size: asset.size, version: next, name, url: releasesUrl + "/tag/" + tag };
   }
   if (!best) throw Error("No matching releases");
   return newer(best.numbers, current) ? best : null;
