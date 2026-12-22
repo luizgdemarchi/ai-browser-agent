@@ -29,7 +29,7 @@ jobs:
       matrix:
         runner: [windows-2025, windows-11-arm, macos-15-intel, macos-arm64, ubuntu-24.04, ubuntu-24.04-arm]
 
-    runs-on: ${{ matrix.runner == 'macos-arm64' && (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || 'macos-15') || matrix.runner }}
+    runs-on: ${{ matrix.runner == 'macos-arm64' && (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || 'macos-latest') || matrix.runner }}
     env:
       PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' && github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
     timeout-minutes: 25
@@ -110,7 +110,7 @@ jobs:
           CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
           CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_PASSWORD) || '' }}
       - name: Verify Apple Silicon application architecture
-        if: env.PATA_CROSS_MAC_ARM64 == 'true'
+        if: matrix.runner == 'macos-arm64'
         run: lipo desktop/dist/mac-arm64/pata-desktop.app/Contents/MacOS/pata-desktop -verify_arch arm64
       - name: Build disk image if only the application was produced
         if: runner.os == 'macOS' && !startsWith(github.ref, 'refs/tags/v')
