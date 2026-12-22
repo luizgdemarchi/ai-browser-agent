@@ -1,7 +1,7 @@
-name: Pata Local beta 3
+name: Pata Local beta 4
 on:
   push:
-    branches: [dist/pata-local-beta3]
+    branches: [dist/pata-local-beta4]
     paths: [.github/workflows/pata-beta.yml]
 permissions:
   actions: read
@@ -25,13 +25,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Verify pairing and revocation on Windows
+        run: node node_modules/vitest/vitest.mjs run test/unit/tray.test.ts --testTimeout=60000
       - run: node scripts/setup-desktop.mjs --stage
       - run: node desktop/probe.cjs
         if: matrix.runner != 'macos-arm64'
       - run: npm ci --prefix desktop --ignore-scripts
       - name: Set local access for this build only
         working-directory: desktop
-        run: node -e "let p=require('./package.json');p.pataAutoLocal=true;p.version='0.3.0-beta.3';require('fs').writeFileSync('package.json',JSON.stringify(p))"
+        run: node -e "let p=require('./package.json');p.pataAutoLocal=true;p.version='0.3.0-beta.4';require('fs').writeFileSync('package.json',JSON.stringify(p))"
       - name: Build unsigned desktop installer
         working-directory: desktop
         shell: pwsh
@@ -41,7 +44,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $app = Get-ChildItem dist -Recurse -Filter Pata.exe | Select-Object -First 1
           if (!$app) { throw 'Pata.exe missing' }
-          node -e "const asar=require('@electron/asar');const pkg=JSON.parse(asar.extractFile(process.argv[1],'package.json'));if(pkg.pataAutoLocal!==true)throw Error('Modo local ausente')" (Join-Path $app.DirectoryName 'resources/app.asar')
+          node -e "const asar=require('@electron/asar');const pkg=JSON.parse(asar.extractFile(process.argv[1],'package.json'));asar.extractFile(process.argv[1],'pairing.cjs');if(pkg.pataAutoLocal!==true)throw Error('Modo local ausente')" (Join-Path $app.DirectoryName 'resources/app.asar')
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $bytes = [IO.File]::ReadAllBytes($app.FullName)
           $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes,60)+4)
@@ -52,12 +55,12 @@ jobs:
             @"
           [Setup]
           AppName=Pata
-          AppVersion=0.3.0-beta.3
+          AppVersion=0.3.0-beta.4
           AppId=com.luizgdemarchi.pata
           DefaultDirName={localappdata}\Programs\Pata
           PrivilegesRequired=lowest
           OutputDir=dist
-          OutputBaseFilename=Pata-0.3.0-beta.3-win-$arch
+          OutputBaseFilename=Pata-0.3.0-beta.4-win-$arch
           UninstallDisplayIcon={app}\Pata.exe
           Compression=lzma/fast
           [Files]
@@ -90,11 +93,12 @@ jobs:
             const fs = require('node:fs')
             const repo = context.repo
             const {data: draft} = await github.rest.repos.createRelease({...repo,
-              target_commitish: context.sha, tag_name:'pata-local-0.3.0-beta.3',draft:true,prerelease:true,
-              name:'Pata Local · Windows · Beta 3 com verificação de atualizações',
+              target_commitish: context.sha, tag_name:'pata-local-0.3.0-beta.4',draft:true,prerelease:true,
+              name:'Pata Local · Windows · Beta 4 com pareamento obrigatório',
               body:[
                 'Na bandeja, selecione **Verificar atualizações** para consultar versões do Pata Local compatíveis com seu computador. A instalação continua manual.',
-                '**Ao abrir este aplicativo, qualquer cliente com acesso ao canal local pode ver a tela, clicar e digitar, sem confirmação nem prazo.** Use apenas no seu próprio PC e em uma conta de confiança.',
+                '**Atualize o aplicativo e o plugin do Texugueiro.** A conexão fica bloqueada até o primeiro pareamento. [Instruções de instalação e revogação](https://github.com/luizgdemarchi/pata/blob/pata-local-0.3.0-beta.4/docs/pareamento.md).',
+                'Cada conexão requer uma prova de posse da chave pareada. Processos na mesma conta do Windows ainda podem executar o plugin ou ter acesso à chave. Use uma conta de confiança.',
                 'Feche a versão anterior em Sair antes de instalar. Escolha x64 para Intel/AMD ou arm64 para Windows ARM. Abra o Pata e use o plugin local do Texugueiro. Dispensa extensão de navegador.',
                 'Parar tudo, Ctrl+Shift+F12 (se disponível), bloqueio e suspensão interrompem o acesso. Para retomar, clique em Tela, mouse e teclado ou saia e abra o Pata de novo. O SSH e os perfis do navegador continuam bloqueados por padrão.',
                 'Versão experimental sem assinatura e sem atualizações automáticas. Se o sistema exigir assinatura, aguarde uma versão assinada.'
@@ -104,7 +108,7 @@ jobs:
               const files=fs.readdirSync(dir).filter(f=>f.endsWith('.exe'))
               if(files.length!==1)throw Error('Instalador ausente')
               const data=fs.readFileSync(dir+'/'+files[0])
-              const name='Pata-Local-0.3.0-beta.3-Windows-'+arch+'.exe'
+              const name='Pata-Local-0.3.0-beta.4-Windows-'+arch+'.exe'
               const {data:asset}=await github.rest.repos.uploadReleaseAsset({...repo,release_id:draft.id,name,data,headers:{'content-type':'application/octet-stream','content-length':data.length}})
               if(asset.digest!=='sha256:'+require('node:crypto').createHash('sha256').update(data).digest('hex'))throw Error('Hash divergente')
             }

@@ -2,6 +2,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { connect as openSocket } from "node:net";
+import { once } from "node:events";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 // @ts-expect-error Tray code runs directly in Electron.
@@ -39,6 +42,14 @@ it.each([false, true])("enforces tray permissions with autoLocal=%s", async (aut
   const call = (client:Client) => client.callTool({name:"click", arguments:{text:"hidden-value"}});
   try {
     await control.start();
+    expect(control.allowed("local/desktop")).toBe(false);
+    for (const source of ["local", "remote"]) {
+      await expect(connect(source === "remote")).rejects.toThrow();
+      const code = readFileSync(join(root, "clients", source + "-codigo.txt"), "utf8").split("\n")[0];
+      expect(control.pending(source)).toBe(code);
+      expect(control.approve(source, "invalid")).toBe(false);
+      expect(control.approve(source, code)).toBe(true);
+    }
     const local = await connect(false), remote = await connect(true);
     expect(control.allowed("local/chrome")).toBe(false);
     expect(control.allowed("remote/chrome")).toBe(false);
@@ -62,12 +73,56 @@ it.each([false, true])("enforces tray permissions with autoLocal=%s", async (aut
     await disconnected;
     expect(control.allowed("remote/desktop")).toBe(false);
     expect(control.allowed("local/desktop")).toBe(false);
-    await expect(call(await connect(false))).rejects.toThrow(/negado/);
+    const paused = await connect(false);
+    await expect(call(paused)).rejects.toThrow(/negado/);
+    const revoked = new Promise<void>(resolve => {paused.onclose=resolve;});
+    control.forget("local");
+    await revoked;
+    expect(control.paired("local")).toBe(false);
+    await expect(connect(false)).rejects.toThrow();
     control.clear();
     expect(control.history()).toEqual([]);
   } finally {
     await Promise.all(clients.map(c=>c.close()));
     control.close();
     rmSync(home,{recursive:true, force:true});
+  }
+});
+
+it("rejects old clients, expired pairing, replay and channel changes before launching a driver", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pata-auth-"));
+  let clock = Date.now();
+  const commands = {desktop:[process.execPath, ["-e", "process.stdin.resume()"]]};
+  const control = broker({root, commands, autoLocal:true, now:()=>clock});
+  const keys = generateKeyPairSync("ed25519");
+  const pub = keys.publicKey.export({type:"spki",format:"der"}).toString("base64");
+  async function attempt(address:string, response?:string) {
+    const socket = openSocket(address);
+    const closed = once(socket, "close");
+    const challenge = String((await once(socket,"data"))[0]).trim();
+    const proof = pub+" "+sign(null,Buffer.from(challenge),keys.privateKey).toString("base64")+"\n";
+    let received = "";
+    socket.on("data",chunk=>{received+=chunk;socket.destroy();});
+    socket.write(response ?? proof);
+    await closed;
+    expect(received).toBe("");
+    return proof;
+  }
+  try {
+    const {local,remote}=await control.start();
+    await attempt(local.desktop, '{"jsonrpc":"2.0","method":"tools/list"}\n');
+    expect(control.pending("local")).toBeUndefined();
+    await attempt(local.desktop);
+    const code = control.pending("local");
+    clock += 120001;
+    expect(control.approve("local",code)).toBe(false);
+    const old = await attempt(local.desktop);
+    expect(control.approve("local",code)).toBe(true);
+    await attempt(local.desktop,old);
+    await attempt(remote.desktop,old);
+    expect(control.pending("remote")).toBeUndefined();
+  } finally {
+    control.close();
+    rmSync(root,{recursive:true,force:true});
   }
 });
