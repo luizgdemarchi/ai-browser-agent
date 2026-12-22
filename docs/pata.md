@@ -2,19 +2,15 @@
 
 ## Usar no próprio computador
 
-1. Baixe o pacote do seu sistema nos [artefatos de instalação](https://github.com/luizgdemarchi/ai-browser-agent/actions/runs/50857821479). Extraia o ZIP de transporte do GitHub. Windows usa instalador EXE, macOS usa DMG e Linux usa AppImage. Estes pacotes de teste ainda não têm assinatura de distribuição. Se o sistema exigir assinatura, aguarde a versão assinada.
-2. Abra o Pata na sua sessão gráfica. No Linux, habilite o suporte a ícones de bandeja do ambiente gráfico e permita a execução do AppImage nas propriedades do arquivo. No macOS, confira Acessibilidade e Gravação de Tela. O atalho global pode estar indisponível em alguns ambientes, especialmente Wayland.
-3. No Texugueiro local, importe o [plugin Pata](https://github.com/luizgdemarchi/ai-browser-agent/tree/9392ccd73af1bd4c248eaaa01f5295a48ef84a1b/integrations/texugueiro) em Extensões. O cliente precisa encontrar Node.js no PATH e compartilhar a pasta pessoal da sessão que executa a bandeja. Em contas isoladas ou outro computador, veja o modo remoto abaixo.
-4. Na bandeja, habilite **Tela, mouse e teclado** por dez minutos. Abra uma conversa e peça “Abra a Calculadora, faça 6 × 7 e leia o resultado”. Confira 42 na tela. Para usar o Chrome, autorize **Perfis do Chrome**, baixe o artefato **Pata-Chrome** da [integração contínua](https://github.com/luizgdemarchi/ai-browser-agent/actions/workflows/ci.yml), extraia e pareie a extensão em cada perfil e peça para listar os códigos antes de escolher.
-5. Use **Parar tudo** ou Ctrl+Shift+F12 (⌘+Shift+F12 no Mac, quando o atalho aparecer no menu). A pausa fecha as conexões gerenciadas. Reabra a conversa se o cliente não reconectar. Ações já concluídas não são desfeitas.
+Para o Pata Local no Windows, siga o [guia de instalação e pareamento da Beta 4](pareamento.md). Essa versão libera o controle do desktop local somente após o primeiro pareamento. Use **Revogar acesso local** antes de trocar o plugin.
 
-A permissão vale para todos os clientes conectados ao mesmo canal. Não use em uma conta de sistema compartilhada com pessoas sem autorização. Durante o acesso ao desktop a IA consegue interagir com janelas visíveis, inclusive o navegador. A lista de domínios da extensão vale apenas para suas próprias ferramentas. **Desative as integrações diretas antigas** para que nenhum outro servidor de automação continue funcionando fora da bandeja.
+O controle do desktop pode interagir com todas as janelas visíveis, inclusive o navegador. A lista de domínios da extensão vale apenas para as ferramentas da extensão. Desative servidores diretos antigos que funcionem fora da bandeja. **Parar tudo** interrompe as conexões gerenciadas e não desfaz ações já executadas.
 
 O histórico em `~/.pata/history.json` guarda até 100 registros de horários, canais e nomes de ferramentas solicitadas, sem argumentos ou imagens. O menu mostra os 15 últimos. Use **Limpar histórico** para apagar o arquivo. A abertura de um canal não indica que uma ação foi concluída.
 
 ## Usar a partir de outra máquina
 
-O [plugin Pata remoto](https://github.com/luizgdemarchi/ai-browser-agent/tree/9392ccd73af1bd4c248eaaa01f5295a48ef84a1b/integrations/texugueiro-ssh) usa OpenSSH. Requer uma conexão privada já autorizada até o PC e uma chave dedicada. O Pata não altera o servidor SSH, não abre portas públicas e não aceita senhas interativas. Não compartilhe a chave privada no chat.
+O [plugin Pata remoto](https://github.com/luizgdemarchi/pata/tree/pata-local-0.3.0-beta.4/integrations/texugueiro-ssh) usa OpenSSH. Requer uma conexão privada já autorizada até o PC e uma chave dedicada. O Pata não altera o servidor SSH, não abre portas públicas e não aceita senhas interativas. Não compartilhe a chave privada no chat.
 
 No PC, salve [relay.cjs](../integrations/texugueiro/relay.cjs) em um caminho estável. Configure a chave pública no OpenSSH do mesmo usuário da bandeja com comando forçado. Em sistemas com suporte a `restrict`, o formato de uma linha de `authorized_keys` é
 
@@ -33,7 +29,7 @@ Host pata-pc
   IdentityFile /caminho/absoluto/chave_dedicada
 ```
 
-Importe o plugin remoto e autorize **SSH · Controle do computador** ou **SSH · Perfis do Chrome** na bandeja do destino. A autorização local comum não libera clientes remotos. Para revogar, interrompa a sessão e remova a chave dedicada do servidor. Não use um login SSH irrestrito como substituto.
+Importe o plugin remoto, inicie uma conexão e confira o código de pareamento SSH conforme o [guia](pareamento.md). Abra outra conversa e autorize **SSH · Controle do computador** ou **SSH · Perfis do Chrome** na bandeja do destino. A autorização local comum não libera clientes remotos. Para revogar, use **Revogar acesso SSH** e remova a chave dedicada do servidor. Não use um login SSH irrestrito como substituto.
 
 ## Distribuição
 
