@@ -1,18 +1,20 @@
-# pata-desktop no Windows · Beta 4
+# pata-desktop no Windows
 
-Antes de instalar, use **Parar tudo** e **Sair** na versão anterior. Remova integrações diretas que controlem o desktop fora da bandeja. Instale o aplicativo da [Beta 4](https://github.com/luizgdemarchi/pata-desktop/releases/tag/pata-local-0.3.0-beta.4) e abra o pata-desktop. O instalador experimental ainda não tem assinatura de distribuição. Se o Windows exigir uma assinatura, aguarde a versão assinada.
+Antes de instalar, use **Parar tudo** e **Sair** na versão anterior. Remova integrações diretas que controlem o desktop fora da bandeja. Baixe o instalador nas [versões publicadas](https://github.com/luizgdemarchi/pata-desktop/releases). Antes de abrir uma versão comunitária, [verifique a assinatura de origem](pata.md#distribuição). Se o Windows exigir uma assinatura, aguarde a versão assinada.
+
+No macOS e Linux, abra o aplicativo na sessão gráfica e use `~/.pata/clients/local-codigo.txt` no passo 3. Após parear, autorize **Tela, mouse e teclado** por dez minutos. No macOS, confira Acessibilidade e Gravação de Tela. No Linux, prefira X11.
 
 ## Parear uma vez
 
-1. No Texugueiro local, substitua o plugin anterior. Em **Extensões → Instalar do GitHub**, cole o endereço abaixo, clique em **Buscar pacotes** e instale **pata**. Requer Node.js 24 e a mesma conta do Windows que executa a bandeja.
+1. Abra o pata-desktop. No Texugueiro local, substitua o plugin anterior. Em **Extensões → Instalar do GitHub**, cole o endereço abaixo, clique em **Buscar pacotes** e instale **pata**. Requer Node.js 24 e a mesma conta do Windows que executa a bandeja.
 
    ```text
-   https://github.com/luizgdemarchi/pata-desktop/tree/pata-local-0.3.0-beta.4/integrations/texugueiro
+   https://github.com/luizgdemarchi/pata-desktop/tree/main/integrations/texugueiro
    ```
 
 2. Abra uma nova conversa. A primeira tentativa de conexão é recusada para que você possa conferir a identidade do plugin.
 3. Pressione **Win+R**, abra `%USERPROFILE%\.pata\clients\local-codigo.txt` e confira o caminho do plugin. Na bandeja, escolha **Parear cliente local**. Compare os 16 caracteres do código e confirme em até dois minutos. Se você não iniciou a conexão, o caminho for estranho ou o código não coincidir, cancele. Se expirar, abra outra conversa.
-4. Abra uma nova conversa e teste na Calculadora. O cliente pareado mantém acesso local à tela, ao mouse e ao teclado enquanto o pata-desktop estiver ativo. Não precisa de extensão do navegador.
+4. Abra uma nova conversa e teste na Calculadora. No Windows, o cliente pareado mantém acesso local à tela, ao mouse e ao teclado enquanto o pata-desktop estiver ativo. Não precisa de extensão do navegador.
 
 **Parar tudo** interrompe as conexões. Para retomar, marque **Tela, mouse e teclado** ou saia e abra o pata-desktop novamente. **Revogar acesso local** pausa os canais e remove a confiança salva. A próxima conexão local exige novo pareamento. Faça isso antes de reinstalar o plugin em outro caminho.
 
