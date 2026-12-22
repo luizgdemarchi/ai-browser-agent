@@ -1,16 +1,18 @@
-const { app, Tray, Menu, globalShortcut, dialog, shell, nativeImage, powerMonitor } = require("electron");
+const electron = require("electron");
+const { app, Tray, Menu, globalShortcut, dialog, shell, nativeImage, powerMonitor } = electron;
 const { join } = require("node:path");
 const { homedir } = require("node:os");
 const fs = require("node:fs");
 const { broker } = require("./broker.cjs");
+const { createControls } = require("./tray-controls.cjs");
 const { checkUpdates, releasesUrl } = require("./check-updates.cjs");
 const autoLocal = require("./package.json").pataAutoLocal === true;
 const root = join(homedir(), ".pata");
 const resources = process.resourcesPath;
 const shortcut = "CommandOrControl+Shift+F12";
-let tray, control, timer, checking = false, updater, registered;
+let tray, control, options, timer, checking = false, updater, registered;
 const labels = {
-  "local/desktop": autoLocal ? "Tela, mouse e teclado · até pausar" : "Tela, mouse e teclado",
+  "local/desktop": "Tela, mouse e teclado",
   "local/chrome": "Perfis do Chrome",
   "remote/desktop": "SSH · Controle do computador",
   "remote/chrome": "SSH · Perfis do Chrome",
@@ -21,6 +23,7 @@ function pairingItem(source) {
   const code = control.pending(source);
   return {
     label: paired ? "Revogar acesso " + name : "Parear cliente " + name + (code ? " · pedido recebido" : ""),
+    enabled: paired || options.enabled(source + "/desktop"),
     click: () => {
       try {
         if (paired) return control.forget(source);
@@ -32,7 +35,7 @@ function pairingItem(source) {
           type: "warning", title: "pata-desktop", message: "Parear cliente " + name + " · " + code + "?",
           detail: "Confira o código no arquivo " + join(root, "clients", source + "-codigo.txt") +
             ". Cancele se não iniciou esta conexão ou se o código for diferente." +
-            (source === "local" && autoLocal ? " Este cliente poderá controlar a tela, o mouse e o teclado ao abrir o pata-desktop." : ""),
+            (source === "local" && options.continuous() ? " Este cliente poderá controlar a tela, o mouse e o teclado ao abrir o pata-desktop." : ""),
           buttons: ["Cancelar", "Parear"], defaultId: 0, cancelId: 0,
         });
         if (answer === 1 && !control.approve(source, code))
@@ -42,19 +45,23 @@ function pairingItem(source) {
   };
 }
 function menu() {
-  if (!tray || !control) return;
+  if (!tray || tray.isDestroyed() || !control) return;
   const active = Object.keys(labels).some(control.allowed);
-  const status = active ? "Acesso liberado" : control.paired("local") ? "Pausado" : "Aguardando pareamento";
-  tray.setToolTip("pata-desktop · " + status);
+  const status = options.status();
+  tray.setToolTip("pata-desktop · " + options.modeName() + " · " + status + (options.listening() ? " · Ouvindo…" : ""));
   tray.setImage(nativeImage.createFromPath(join(resources, "icons", active ? "icon-active-32.png" : "icon-32.png")).resize({ width: 20, height: 20 }));
   const items = Object.entries(labels).map(([key, label]) => ({
-    label, enabled: control.paired(key.split("/")[0]), type: "checkbox", checked: control.allowed(key),
+    label: key !== "local/desktop" ? label : options.continuous() ? label + " · até pausar" :
+      options.hooks.mode() === "assistant" ? "Observar tela local · 10 minutos" : label,
+    enabled: options.enabled(key) && control.paired(key.split("/")[0]), type: "checkbox", checked: control.allowed(key),
     click: () => {
       if (control.allowed(key)) return control.stop(key);
-      if (autoLocal && key === "local/desktop") return control.allow(key);
+      if (options.continuous() && key === "local/desktop") return control.allow(key);
+      const observe = options.hooks.mode() === "assistant";
       const answer = dialog.showMessageBoxSync({
-        type: "warning", title: "pata-desktop", message: label + " por 10 minutos?",
-        detail: "O cliente pareado com este canal poderá agir com suas permissões. A tela pode conter dados privados.",
+        type: "warning", title: "pata-desktop", message: (observe ? "Observar tela local" : label) + " por 10 minutos?",
+        detail: observe ? "O cliente pareado poderá observar sua tela, que pode conter dados privados." :
+          "O cliente pareado com este canal poderá agir com suas permissões. A tela pode conter dados privados.",
         buttons: ["Cancelar", "Permitir"], defaultId: 0, cancelId: 0,
       });
       if (answer === 1) control.allow(key); else menu();
@@ -63,6 +70,8 @@ function menu() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "pata-desktop · " + status, enabled: false },
     { label: "Parar tudo", ...(registered ? { accelerator: shortcut } : {}), click: () => control.stop() },
+    ...(!registered ? [{ label: "Atalho de parada indisponível", enabled: false }] : []),
+    { type: "separator" }, ...options.items(),
     { type: "separator" }, pairingItem("local"), pairingItem("remote"),
     { type: "separator" }, ...items,
     { type: "separator" },
@@ -131,14 +140,16 @@ async function start() {
   const driver = join(resources, "driver", fs.readFileSync(join(resources, "driver", "entry.txt"), "utf8").trim());
   fs.accessSync(driver);
   tray = new Tray(join(resources, "icons", "icon-32.png"));
-  control = broker({ root, autoLocal, changed: menu, commands: {
+  options = createControls({ root, resources, electron, changed: menu, autoLocal });
+  control = broker({ root, autoLocal, changed: menu, hooks: options.hooks, commands: {
     desktop: [driver, ["mcp", "--direct"], process.env],
     chrome: [process.execPath, [join(resources, "plugin", "server.mjs")],
       { ...process.env, ELECTRON_RUN_AS_NODE: "1", AI_BROWSER_DESKTOP: "0" }],
   } });
-  await control.start();
-  registered = globalShortcut.register(shortcut, () => control.stop());
+  try { registered = globalShortcut.register(shortcut, () => control.stop()); } catch { registered = false; }
+  options.init(control, registered);
   for (const event of ["lock-screen", "suspend"]) powerMonitor.on(event, () => control.stop());
+  await control.start();
   menu();
   updates();
 }
@@ -152,5 +163,6 @@ app.on("will-quit", () => {
   clearInterval(timer);
   globalShortcut.unregisterAll();
   control?.close();
+  options?.close();
   tray?.destroy();
 });

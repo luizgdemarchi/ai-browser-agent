@@ -1,30 +1,36 @@
-# pata-desktop no Windows
+# Instalar e parear o pata-desktop
 
 Antes de instalar, use **Parar tudo** e **Sair** na versão anterior. Remova integrações diretas que controlem o desktop fora da bandeja. Baixe o instalador nas [versões publicadas](https://github.com/luizgdemarchi/pata-desktop/releases). Antes de abrir uma versão comunitária, [verifique a assinatura de origem](pata.md#distribuição). Se o Windows exigir uma assinatura, aguarde a versão assinada.
 
-No macOS e Linux, abra o aplicativo na sessão gráfica e use `~/.pata/clients/local-codigo.txt` no passo 3. Após parear, autorize **Tela, mouse e teclado** por dez minutos. No macOS, confira Acessibilidade e Gravação de Tela. No Linux, prefira X11.
+Para usar os controles deste guia, confira **Versão 0.4.0** na bandeja. Escolha o pacote para seu sistema e processador na página da versão. Use x64 para Intel/AMD e arm64 para Windows ARM, Apple Silicon ou Linux ARM de 64 bits.
+
+| Sistema | Instalação e sessão |
+| --- | --- |
+| Windows | Execute o instalador `.exe` na conta que usará o Texugueiro. Janelas elevadas e telas de consentimento do Windows podem impedir o controle. |
+| macOS | Abra o `.dmg`, copie o aplicativo para Aplicativos e abra-o na sessão gráfica. Confira Gravação da Tela e Acessibilidade em Privacidade e Segurança. |
+| Linux | Dê permissão de execução ao `.AppImage` e abra-o na sessão gráfica do seu usuário. Prefira X11. No Wayland, captura, entrada e atalhos dependem do compositor. |
 
 ## Parear uma vez
 
-1. Abra o pata-desktop. No Texugueiro local, substitua o plugin anterior. Em **Extensões → Instalar do GitHub**, cole o endereço abaixo, clique em **Buscar pacotes** e instale **pata**. Requer Node.js 24 e a mesma conta do Windows que executa a bandeja.
+1. Abra o pata-desktop. No Texugueiro local, substitua o plugin anterior. Em **Extensões → Instalar do GitHub**, cole o endereço abaixo, clique em **Buscar pacotes** e instale **pata**. Requer Node.js 24 e a mesma conta do sistema que executa a bandeja.
 
    ```text
    https://github.com/luizgdemarchi/pata-desktop/tree/main/integrations/texugueiro
    ```
 
 2. Abra uma nova conversa. A primeira tentativa de conexão é recusada para que você possa conferir a identidade do plugin.
-3. Pressione **Win+R**, abra `%USERPROFILE%\.pata\clients\local-codigo.txt` e confira o caminho do plugin. Na bandeja, escolha **Parear cliente local**. Compare os 16 caracteres do código e confirme em até dois minutos. Se você não iniciou a conexão, o caminho for estranho ou o código não coincidir, cancele. Se expirar, abra outra conversa.
-4. Abra uma nova conversa e teste na Calculadora. No Windows, o cliente pareado mantém acesso local à tela, ao mouse e ao teclado enquanto o pata-desktop estiver ativo. Não precisa de extensão do navegador.
+3. No Windows, pressione **Win+R**, abra `%USERPROFILE%\.pata\clients\local-codigo.txt` e confira o caminho do plugin. No macOS e Linux, abra `~/.pata/clients/local-codigo.txt`. Na bandeja, escolha **Parear cliente local**. Compare os 16 caracteres do código e confirme em até dois minutos. Se você não iniciou a conexão, o caminho for estranho ou o código não coincidir, cancele. Se expirar, abra outra conversa.
+4. Abra uma nova conversa e teste na Calculadora. No modo Livre do pacote comunitário Windows, **Tela, mouse e teclado · até pausar** indica acesso contínuo. Nos demais pacotes, marque **Tela, mouse e teclado** e confirme os dez minutos. O teste dispensa a extensão do navegador.
 
-**Parar tudo** interrompe as conexões. Para retomar, marque **Tela, mouse e teclado** ou saia e abra o pata-desktop novamente. **Revogar acesso local** pausa os canais e remove a confiança salva. A próxima conexão local exige novo pareamento. Faça isso antes de reinstalar o plugin em outro caminho.
+**Parar tudo** interrompe as conexões. Para retomar, habilite o canal na bandeja. No Assistente, o item se chama **Observar tela local · 10 minutos**. Sair e reabrir só restaura automaticamente o canal quando ele indica **até pausar**. **Revogar acesso local** pausa os canais e remove a confiança salva. A próxima conexão local exige novo pareamento. Faça isso antes de reinstalar o plugin em outro caminho.
 
 O SSH exige o [comando restrito](pata.md#usar-a-partir-de-outra-máquina) com o novo relay, pareamento separado pelo item **Parear cliente SSH** e autorização temporária. Confira `remote-codigo.txt` no computador de destino. Nunca reutilize versões antigas do relay.
 
 ## Retomar sem reconectar o MCP
 
-Atualize o [plugin local](../integrations/texugueiro) pela branch `main` e reinicie o cliente MCP uma vez. Se configurou o Claude Code manualmente, substitua o [relay.cjs](../integrations/texugueiro/relay.cjs) no mesmo caminho indicado na segunda linha de `local-codigo.txt`. Mudar o caminho muda a identidade do plugin e exige novo pareamento. A correção funciona com o aplicativo 0.3.0.
+Atualize o [plugin local](../integrations/texugueiro) pela branch `main` e reinicie o cliente MCP uma vez. Se configurou o Claude Code manualmente, substitua o [relay.cjs](../integrations/texugueiro/relay.cjs) no mesmo caminho indicado na segunda linha de `local-codigo.txt`. Mudar o caminho muda a identidade do plugin e exige novo pareamento. O relay atualizado também funciona com o aplicativo 0.3.0.
 
-Depois da primeira conexão, o plugin mantém a conversa ativa quando o driver cai ou a bandeja pausa. Após bloquear, suspender ou usar **Parar tudo**, marque **Tela, mouse e teclado** para voltar a autorizar o acesso. Se você saiu do aplicativo, abra-o novamente. O próximo pedido inicia uma nova sessão autenticada. Confira a tela antes de repetir uma ação interrompida, pois ela pode ter sido executada. A revogação continua exigindo pareamento. Esse comportamento vale para o desktop local, sem alterar SSH e Chrome.
+Depois da primeira conexão, o plugin mantém a conversa ativa quando o driver cai ou a bandeja pausa. Após bloquear, suspender ou usar **Parar tudo**, marque o canal de desktop correspondente ao modo para voltar a autorizar o acesso. Se você saiu do aplicativo, abra-o novamente. O próximo pedido inicia uma nova sessão autenticada. Confira a tela antes de repetir uma ação interrompida, pois ela pode ter sido executada. A revogação continua exigindo pareamento. Esse comportamento vale para o desktop local, sem alterar SSH e Chrome.
 
 ## Limites
 

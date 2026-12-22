@@ -101,9 +101,23 @@ jobs:
           sha256sum -c SHA256SUMS
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           cat > ../notes.md <<NOTES
-          Controle do computador com pareamento obrigatório. Feche a versão antiga antes de instalar. A migração da Beta 4 é manual. No Windows, o desktop local pareado fica ativo até pausar. No macOS e Linux, autorize o canal na bandeja.
+          Antes de atualizar, escolha **Parar tudo** e **Sair** na bandeja. Instale o pacote do seu sistema e atualize o plugin local. O pareamento continua obrigatório. A migração da Beta 4 é manual.
 
-          [Instalação e pareamento](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pareamento.md) · [Verificar assinatura Sigstore](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#distribuição)
+          ### Modos de acesso
+
+          - **Livre** é o modo inicial. No Windows, o desktop local pareado fica ativo até uma pausa e volta a ser autorizado ao abrir o aplicativo. No macOS e Linux, autorize por dez minutos na bandeja.
+          - **Assistente** permite observar a tela local por dez minutos e bloqueia cliques e digitação do agente.
+          - **Protegido** exige Windows, um executável autorizado e sua confirmação para cada captura e ação. A permissão dura dez minutos. Uma janela pode exibir conteúdo sobreposto.
+
+          Trocar de modo pausa as conexões. Chrome e SSH exigem autorizações separadas no modo Livre e ficam bloqueados nos outros modos.
+
+          ### Controles e limites
+
+          As máscaras cobrem áreas fixas das capturas do desktop. Elas não detectam senhas nem cobrem as ferramentas da extensão Chrome. No Assistente e no Protegido, escolha uma máscara ou permita explicitamente a imagem sem máscara.
+
+          Na bandeja, consulte o diagnóstico, use os comandos locais ou ative o indicador de ações e as capturas incrementais. No Windows, você também pode ativar a pausa por atividade e Esc duplo ou usar comandos de voz. O reconhecimento local escuta um comando por clique e exige microfone e reconhecedor pt-BR. **Parar tudo** encerra os acessos gerenciados e não desfaz ações já enviadas.
+
+          [Instalação e pareamento](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pareamento.md) · [Modos e teste prático](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#modos-de-uso) · [Verificar assinatura Sigstore](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#distribuição)
 
           Os seis instaladores têm atestado de origem assinado pelo GitHub Actions para o commit $GITHUB_SHA. Sem Authenticode ou notarização Apple. Respeite os bloqueios do sistema. Atualização manual.
           NOTES
