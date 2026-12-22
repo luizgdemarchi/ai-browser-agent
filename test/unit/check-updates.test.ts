@@ -1,0 +1,32 @@
+import { expect, it } from "vitest";
+// @ts-expect-error Electron loads this CommonJS module directly.
+import { checkUpdates } from "../../desktop/check-updates.cjs";
+
+function release(version: string, arch = "x64") {
+  return { tag_name: "pata-local-" + version, prerelease: version.includes("-"),
+    assets: [{ state: "uploaded", name: "Pata-Local-" + version + "-Windows-" + arch + ".exe" }] };
+}
+const current = release("0.3.0-beta.3");
+function check(rows: unknown[], version = "0.3.0-beta.3", ok = true) {
+  return checkUpdates({ version, autoLocal: true, platform: "win32", arch: "x64",
+    request: async () => ({ ok, json: async () => rows }) });
+}
+
+it("offers only the newest matching local installer and builds a trusted URL", async () => {
+  await expect(check([release("0.3.0-beta.9"), { ...release("0.3.0-beta.10"), html_url: "https://invalid.example" },
+    release("0.4.0", "arm64"), { ...release("0.5.0"), draft: true },
+    { ...release("0.6.0"), tag_name: "pata-0.6.0" }, current])).resolves.toMatchObject({
+    version: "0.3.0-beta.10", url: "https://github.com/luizgdemarchi/pata/releases/tag/pata-local-0.3.0-beta.10",
+  });
+});
+it("reports up to date for the same build or an older build", async () => {
+  await expect(check([current, release("0.3.0-beta.2")])).resolves.toBeNull();
+});
+it("prefers stable over its beta and never moves stable to a beta", async () => {
+  await expect(check([release("0.3.0")])).resolves.toMatchObject({version:"0.3.0"});
+  await expect(check([release("0.3.0"), release("0.4.0-beta.1")], "0.3.0")).resolves.toBeNull();
+});
+it("reports missing installers and network errors separately from up to date", async () => {
+  await expect(check([])).rejects.toThrow();
+  await expect(check([current], undefined, false)).rejects.toThrow();
+});
