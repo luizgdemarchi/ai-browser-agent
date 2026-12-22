@@ -1,0 +1,111 @@
+name: Stable desktop with Sigstore provenance
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        required: true
+        description: Stable version (X.Y.Z)
+permissions:
+  contents: read
+concurrency: stable-desktop
+env:
+  VERSION: ${{ inputs.version }}
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.repository == 'luizgdemarchi/pata-desktop'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$VERSION" = "$(node -p "require('./desktop/package.json').version")"
+          test "$VERSION" = "$(node -p "require('./package.json').version")"
+          npm ci --ignore-scripts
+          npm run build
+          git diff --exit-code -- plugin/server.mjs
+          npm test
+  desktop:
+    needs: validate
+    uses: ./.github/workflows/desktop.yml
+    with:
+      community: true
+  sign:
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Pata-*
+          path: builds
+      - name: Select exactly six installers
+        run: |
+          mkdir release
+          for arch in x64 arm64; do
+            for pair in Windows:exe macOS:dmg Linux:AppImage; do
+              file="Pata-$VERSION-${pair%:*}-$arch.${pair#*:}"
+              cp builds/*/"$file" "release/$file"
+              test -s "release/$file"
+            done
+          done
+      - uses: actions/attest-build-provenance@v3
+        id: sign
+        with:
+          subject-path: release/Pata-*
+      - name: Verify origin and reject tampered content
+        env:
+          BUNDLE: ${{ steps.sign.outputs.bundle-path }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$BUNDLE" release/provenance.json
+          cd release
+          verify() {
+            gh attestation verify "$1" --repo "$GITHUB_REPOSITORY" --bundle provenance.json \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/community.yml" --deny-self-hosted-runners
+          }
+          for file in Pata-*; do verify "$file"; done
+          cp "$file" ../"$file"
+          printf x >> ../"$file"
+          if verify ../"$file"; then exit 1; fi
+          sha256sum Pata-* provenance.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-installers
+          path: release/
+          if-no-files-found: error
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-installers
+          path: release
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum -c SHA256SUMS
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          cat > ../notes.md <<NOTES
+          Controle do computador com pareamento obrigatório. Feche a versão antiga antes de instalar. A migração da Beta 4 é manual. No Windows, o desktop local pareado fica ativo até pausar. No macOS e Linux, autorize o canal na bandeja.
+
+          [Instalação e pareamento](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pareamento.md) · [Verificar assinatura Sigstore](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#distribuição)
+
+          Os seis instaladores têm atestado de origem assinado pelo GitHub Actions para o commit $GITHUB_SHA. Sem Authenticode ou notarização Apple. Respeite os bloqueios do sistema. Atualização manual.
+          NOTES
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "pata-desktop v$VERSION" --notes-file ../notes.md --latest Pata-* SHA256SUMS provenance.json
