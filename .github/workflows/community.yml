@@ -101,7 +101,7 @@ jobs:
           sha256sum -c SHA256SUMS
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           cat > ../notes.md <<NOTES
-          Antes de atualizar, escolha **Parar tudo** e **Sair** na bandeja. Instale o pacote do seu sistema e atualize o plugin local. O pareamento continua obrigatório. A migração da Beta 4 é manual.
+          Se você usa a 0.4.0 ou anterior, feche o aplicativo em **Sair** e instale este pacote uma vez. A partir da 0.4.1, **Verificar atualizações** baixa a próxima versão pela bandeja e confere tamanho e SHA-256. No Windows, confirme o instalador. No macOS, arraste o aplicativo do disco aberto para Aplicativos. No Linux, mantenha o AppImage em uma pasta gravável.
 
           ### Modos de acesso
 
@@ -119,7 +119,7 @@ jobs:
 
           [Instalação e pareamento](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pareamento.md) · [Modos e teste prático](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#modos-de-uso) · [Verificar assinatura Sigstore](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#distribuição)
 
-          Os seis instaladores têm atestado de origem assinado pelo GitHub Actions para o commit $GITHUB_SHA. Sem Authenticode ou notarização Apple. Respeite os bloqueios do sistema. Atualização manual.
+          Os seis instaladores têm atestado de origem assinado pelo GitHub Actions para o commit $GITHUB_SHA. Sem Authenticode ou notarização Apple. Respeite os bloqueios do sistema. A verificação do atestado Sigstore pelo usuário é opcional e manual.
           NOTES
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "pata-desktop v$VERSION" --notes-file ../notes.md --latest Pata-* SHA256SUMS provenance.json

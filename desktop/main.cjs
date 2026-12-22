@@ -5,12 +5,13 @@ const { homedir } = require("node:os");
 const fs = require("node:fs");
 const { broker } = require("./broker.cjs");
 const { createControls } = require("./tray-controls.cjs");
-const { checkUpdates, releasesUrl } = require("./check-updates.cjs");
+const { install } = require("./install-update.cjs");
+const { checkUpdates } = require("./check-updates.cjs");
 const autoLocal = require("./package.json").pataAutoLocal === true;
 const root = join(homedir(), ".pata");
 const resources = process.resourcesPath;
 const shortcut = "CommandOrControl+Shift+F12";
-let tray, control, options, timer, checking = false, updater, registered;
+let updateStatus, tray, control, options, timer, checking = false, updater, registered;
 const labels = {
   "local/desktop": "Tela, mouse e teclado",
   "local/chrome": "Perfis do Chrome",
@@ -83,35 +84,44 @@ function menu() {
     ] },
     { type: "separator" },
     { label: "Versão " + app.getVersion(), enabled: false },
-    { label: checking ? "Verificando…" : "Verificar atualizações", enabled: !checking, click: manualCheck },
+    { label: checking ? updateStatus : "Verificar atualizações", enabled: !checking, click: manualCheck },
     { label: "Sair", click: () => app.quit() },
   ]));
 }
 async function manualCheck() {
   if (checking) return;
   checking = true;
+  updateStatus = "Verificando…";
   menu();
-  const version = app.getVersion();
+  let installing = false;
   try {
-    let info;
-    try {
-      const next = await checkUpdates({ version, autoLocal });
-      info = next ? {
-        message: "Nova versão disponível · " + next.version,
-        detail: "Versão instalada: " + version + "\nNa página da versão, baixe " + next.name,
-        url: next.url,
-      } : { message: "O pata-desktop está atualizado", detail: "Versão instalada: " + version };
-    } catch {
-      info = { message: "Não foi possível verificar atualizações",
-        detail: "Versão instalada: " + version + "\nConfira a conexão ou consulte as versões no GitHub.", url: releasesUrl };
+    if (updater) {
+      const result = await updater.checkForUpdates();
+      if (!result) throw Error("Unavailable");
+      dialog.showMessageBoxSync({message: result.isUpdateAvailable ? "Atualização em andamento" : "O pata-desktop está atualizado"});
+      return;
     }
-    const { response } = await dialog.showMessageBox({
-      title: "pata-desktop", message: info.message, detail: info.detail,
-      buttons: info.url ? ["Fechar", "Abrir no GitHub"] : ["Fechar"], cancelId: 0, defaultId: 0,
+    const next = await checkUpdates({ version: app.getVersion(), autoLocal });
+    if (!next) return dialog.showMessageBoxSync({message: "O pata-desktop está atualizado", detail: app.getVersion()});
+    control.stop();
+    const mac = process.platform === "darwin";
+    const choice = dialog.showMessageBoxSync({
+      title: "pata-desktop", message: "Atualizar para " + next.version + "?",
+      detail: "Versão atual " + app.getVersion() + ". O acesso foi pausado. O aplicativo vai conferir o SHA-256 e fechar para atualizar. " +
+        (mac ? "Na janela do disco, arraste o aplicativo para Aplicativos." :
+          process.platform === "win32" ? "Confirme o instalador do Windows quando solicitado." : "O AppImage será substituído e reiniciado."),
+      buttons: ["Depois", mac ? "Baixar e abrir" : "Baixar e instalar"], defaultId: 0, cancelId: 0,
     });
-    if (response === 1 && info.url) await shell.openExternal(info.url);
+    if (choice !== 1) return;
+    installing = true;
+    await install(next, {app, shell, progress(percent) {
+      updateStatus = percent === 100 ? "Conferindo instalador…" : "Baixando · " + percent + "%";
+      menu();
+    }});
   } catch {
-    dialog.showErrorBox("pata-desktop", "Não foi possível abrir a página de versões. " + releasesUrl);
+    dialog.showErrorBox("pata-desktop", installing ?
+      "Não foi possível baixar, verificar ou abrir o instalador. Confira a conexão e as permissões e tente novamente." :
+      "Não foi possível verificar atualizações. Confira a conexão e tente novamente.");
   } finally {
     checking = false;
     if (tray && !tray.isDestroyed()) menu();

@@ -17,7 +17,7 @@ O pata-desktop permite que o agente do Texugueiro veja a tela, use o mouse e o t
 
 No pacote comunitário para Windows, o modo **Livre** libera o desktop local pareado até uma pausa e volta a liberá-lo ao abrir o aplicativo. Os canais SSH e de perfis do Chrome exigem autorização temporária separada. O pareamento identifica o plugin. Programas com os mesmos privilégios da sua conta podem executar o plugin ou ler sua chave.
 
-Em **Verificar atualizações**, confira a versão disponível e abra o GitHub para baixar o instalador compatível. A instalação é manual.
+A versão 0.4.0 e as anteriores precisam de uma última instalação manual. A partir da 0.4.1, use **Verificar atualizações → Baixar e instalar** na bandeja para atualizar a edição comunitária. O acesso pausa quando a oferta aparece, mesmo se escolher **Depois**. No Windows, confirme o instalador. No Linux, o AppImage precisa estar em uma pasta gravável. No macOS, escolha **Baixar e abrir** e arraste o aplicativo para Aplicativos.
 
 No macOS e Linux, autorize o canal na bandeja por dez minutos após parear. O guia de instalação indica o pacote para cada plataforma. [Instalação e pareamento](docs/pareamento.md)
 
