@@ -19,12 +19,14 @@ it.each([false, true])("enforces tray permissions with autoLocal=%s", async (aut
     rl.on("line", line => {
       const { id, method, params } = JSON.parse(line);
       if (id === undefined) return;
+      if (params?.name === "interrupt") process.exit(1);
       const result = method === "initialize"
         ? { protocolVersion: params.protocolVersion, capabilities: {tools:{}}, serverInfo:{name:"fixture", version:"1"} }
         : {content:[{type:"text", text:"sent"}]};
       console.log(JSON.stringify({jsonrpc:"2.0", id, result}));
     });`;
-  const control = broker({root, autoLocal, now: () => clock, commands:{desktop:[process.execPath, ["-e", mock]]}});
+  const startBroker = () => broker({root, autoLocal, now: () => clock, commands:{desktop:[process.execPath, ["-e", mock]]}});
+  let control = startBroker();
   const folder = resolve("integrations/texugueiro");
   const plugin = JSON.parse(readFileSync(join(folder,".claude-plugin/plugin.json"),"utf8"));
   const config = plugin.mcpServers["pata-desktop"];
@@ -73,11 +75,28 @@ it.each([false, true])("enforces tray permissions with autoLocal=%s", async (aut
     await disconnected;
     expect(control.allowed("remote/desktop")).toBe(false);
     expect(control.allowed("local/desktop")).toBe(false);
+    await expect(local.ping()).resolves.toEqual({});
+    await expect(call(local)).rejects.toThrow(/negado/);
+    control.allow("local/desktop");
+    await expect(call(local)).resolves.toHaveProperty("content");
+    await expect(local.callTool({name:"interrupt"})).rejects.toThrow(/interrompida/);
+    await expect(call(local)).resolves.toHaveProperty("content");
+    expect(control.history().filter((entry:{event:string})=>entry.event.endsWith(" · interrupt"))).toHaveLength(1);
+    control.close();
+    await local.ping();
+    await expect(call(local)).rejects.toThrow(/Abra o pata-desktop/);
+    control = startBroker();
+    await control.start();
+    if (!autoLocal) control.allow("local/desktop");
+    await expect(call(local)).resolves.toHaveProperty("content");
+    control.stop("local/desktop");
     const paused = await connect(false);
     await expect(call(paused)).rejects.toThrow(/negado/);
-    const revoked = new Promise<void>(resolve => {paused.onclose=resolve;});
+
     control.forget("local");
-    await revoked;
+    await expect(paused.ping()).resolves.toEqual({});
+    await expect(call(paused)).rejects.toThrow(/revogado/);
+    expect(control.pending("local")).toBeUndefined();
     expect(control.paired("local")).toBe(false);
     await expect(connect(false)).rejects.toThrow();
     control.clear();
