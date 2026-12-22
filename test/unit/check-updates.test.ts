@@ -16,7 +16,7 @@ it("offers only the newest matching local installer and builds a trusted URL", a
   await expect(check([release("0.3.0-beta.9"), { ...release("0.3.0-beta.10"), html_url: "https://invalid.example" },
     release("0.4.0", "arm64"), { ...release("0.5.0"), draft: true },
     { ...release("0.6.0"), tag_name: "pata-0.6.0" }, current])).resolves.toMatchObject({
-    version: "0.3.0-beta.10", url: "https://github.com/luizgdemarchi/pata/releases/tag/pata-local-0.3.0-beta.10",
+    version: "0.3.0-beta.10", url: "https://github.com/luizgdemarchi/pata-desktop/releases/tag/pata-local-0.3.0-beta.10",
   });
 });
 it("reports up to date for the same build or an older build", async () => {
@@ -30,3 +30,14 @@ it("reports missing installers and network errors separately from up to date", a
   await expect(check([])).rejects.toThrow();
   await expect(check([current], undefined, false)).rejects.toThrow();
 });
+
+it.each([["win32","Windows","exe"],["darwin","macOS","dmg"],["linux","Linux","AppImage"]])(
+  "finds stable installers on %s in the renamed repository", async (platform, system, ext) => {
+    const name = `Pata-0.3.0-${system}-arm64.${ext}`;
+    const next = await checkUpdates({version:"0.2.2", autoLocal:false, platform, arch:"arm64",
+      request: async (url:string) => {
+        expect(url).toBe("https://api.github.com/repos/luizgdemarchi/pata-desktop/releases?per_page=100");
+        return {ok:true,json:async()=>[{tag_name:"v0.3.0",assets:[{name,state:"uploaded"}]}]};
+      }});
+    expect(next).toMatchObject({name,version:"0.3.0"});
+  });
