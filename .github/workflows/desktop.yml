@@ -1,6 +1,10 @@
 name: Desktop native installation
 on:
   workflow_call:
+    inputs:
+      community:
+        type: boolean
+        default: false
   workflow_dispatch:
   push:
     branches: ['texugueiro/**']
@@ -22,7 +26,7 @@ jobs:
       matrix:
         runner: [windows-2025, windows-11-arm, macos-15-intel, macos-arm64, ubuntu-24.04, ubuntu-24.04-arm]
 
-    runs-on: ${{ matrix.runner == 'macos-arm64' && (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || 'macos-26') || matrix.runner }}
+    runs-on: ${{ matrix.runner == 'macos-arm64' && (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || 'macos-15') || matrix.runner }}
     env:
       PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' && github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
     timeout-minutes: 25
@@ -40,7 +44,56 @@ jobs:
         continue-on-error: true
         run: node desktop/probe.cjs
       - run: npm ci --prefix desktop --ignore-scripts
+      - name: Build unsigned desktop installer
+        if: runner.os == 'Windows' && !startsWith(github.ref, 'refs/tags/v')
+        working-directory: desktop
+        env:
+          COMMUNITY: ${{ inputs.community }}
+        shell: pwsh
+        run: |
+          $arch = if ('${{ matrix.runner }}' -eq 'windows-11-arm') { 'arm64' } else { 'x64' }
+          $env:PATA_VERSION = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:COMMUNITY -eq 'true') {
+            node -e "const p=require('./package.json');p.pataAutoLocal=true;require('fs').writeFileSync('package.json',JSON.stringify(p))"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          & .\node_modules\.bin\electron-builder.cmd --win nsis "--$arch" --publish never 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $app = Get-ChildItem dist -Recurse -Filter pata-desktop.exe | Select-Object -First 1
+          if (!$app) { throw 'pata-desktop.exe missing' }
+          node -e "const asar=require('@electron/asar');const pkg=JSON.parse(asar.extractFile(process.argv[1],'package.json'));asar.extractFile(process.argv[1],'pairing.cjs');if(process.env.COMMUNITY==='true' && pkg.pataAutoLocal!==true)throw Error('Modo local ausente')" (Join-Path $app.DirectoryName 'resources/app.asar')
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $bytes = [IO.File]::ReadAllBytes($app.FullName)
+          $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes,60)+4)
+          if (($arch -eq 'arm64' -and $machine -ne 0xAA64) -or ($arch -eq 'x64' -and $machine -ne 0x8664)) { throw 'Wrong architecture' }
+          if (!(Test-Path dist/*.exe)) {
+            $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (!(Test-Path $compiler)) { throw 'No Inno Setup' }
+            @"
+          [Setup]
+          AppName=pata-desktop
+          AppVersion=$env:PATA_VERSION
+          AppId=com.luizgdemarchi.pata
+          DefaultDirName={localappdata}\Programs\Pata
+          PrivilegesRequired=lowest
+          OutputDir=dist
+          OutputBaseFilename=Pata-$env:PATA_VERSION-win-$arch
+          UninstallDisplayIcon={app}\pata-desktop.exe
+          Compression=lzma/fast
+          [Files]
+          Source: "$($app.DirectoryName)\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+          [Icons]
+          Name: "{userprograms}\pata-desktop"; Filename: "{app}\pata-desktop.exe"
+          "@ | Set-Content installer.iss
+            & $compiler installer.iss
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          $files = @(Get-ChildItem dist -File -Filter *.exe)
+          if ($files.Count -ne 1) { throw 'Expected one installer' }
+          $target = "Pata-$env:PATA_VERSION-Windows-$arch.exe"
+          if ($files[0].Name -ne $target) { Rename-Item $files[0].FullName $target }
       - name: Package desktop application
+        if: runner.os != 'Windows' || startsWith(github.ref, 'refs/tags/v')
         working-directory: desktop
         run: node pack.cjs
         env:
@@ -50,6 +103,21 @@ jobs:
       - name: Verify Apple Silicon application architecture
         if: env.PATA_CROSS_MAC_ARM64 == 'true'
         run: lipo desktop/dist/mac-arm64/pata-desktop.app/Contents/MacOS/pata-desktop -verify_arch arm64
+      - name: Build disk image if only the application was produced
+        if: runner.os == 'macOS' && !startsWith(github.ref, 'refs/tags/v')
+        working-directory: desktop
+        run: |
+          arch=$(node -p 'process.arch')
+          if [[ "$PATA_CROSS_MAC_ARM64" == true ]]; then arch=arm64; fi
+          version=$(node -p "require('./package.json').version")
+          file="dist/Pata-$version-macOS-$arch.dmg"
+          app=$(find dist -name pata-desktop.app -prune -print -quit)
+          test -n "$app"
+          lipo "$app/Contents/MacOS/pata-desktop" -verify_arch "$arch"
+          if [[ ! -f "$file" ]]; then
+            hdiutil create -volname pata-desktop -srcfolder "$app" -format UDZO "$file"
+          fi
+          hdiutil verify "$file"
       - name: Require an installer for the target system
         shell: bash
         run: |
