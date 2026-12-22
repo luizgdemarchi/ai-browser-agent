@@ -2,48 +2,33 @@
 
 **As mãos da sua IA.**
 
-Peça ao agente para abrir um aplicativo, usar o mouse e o teclado ou trabalhar em um perfil específico do Chrome. No Texugueiro, você libera o acesso pela bandeja do sistema por dez minutos e pode interromper a sessão a qualquer momento.
+O Pata permite que o agente do Texugueiro veja a tela, use o mouse e o teclado e trabalhe nos aplicativos do computador. O controle do desktop dispensa a extensão do navegador.
 
-[Guia de instalação](docs/pata.md) · [Acesso remoto por SSH](docs/pata.md#usar-a-partir-de-outra-máquina) · [Versões publicadas](https://github.com/luizgdemarchi/ai-browser-agent/releases)
+**[Baixar Pata Local para Windows](https://github.com/luizgdemarchi/pata/releases/tag/pata-local-0.3.0-beta.4)** · [Parear o Texugueiro](docs/pareamento.md) · [Acesso remoto](docs/pata.md#usar-a-partir-de-outra-máquina)
 
-> **Pata 0.3.0 está em testes.** Os instaladores experimentais ainda não têm assinatura de distribuição e vêm com atualizações automáticas desativadas. A versão publicada 0.2.2 é anterior ao aplicativo de bandeja.
+> A Beta 4 exige pareamento. Substitua o aplicativo e o plugin das versões anteriores. Os instaladores de teste ainda não têm assinatura digital. Se o Windows exigir assinatura, aguarde a versão assinada.
 
-## Escolha o acesso
+## Primeiro teste no Windows
 
-| Quero… | Libere na bandeja | O que o agente pode fazer |
-| --- | --- | --- |
-| Usar um aplicativo no meu computador | **Tela, mouse e teclado** | Ver a tela, clicar e digitar na sessão gráfica, inclusive em janelas do navegador. |
-| Trabalhar em um perfil do Chrome | **Perfis do Chrome** | Usar os logins desse perfil nas abas que o agente criou na sessão. |
-| Controlar outro computador | **SSH · Controle do computador** ou **SSH · Perfis do Chrome** | Usar o canal autorizado na máquina de destino, com uma chave SSH restrita. |
+1. Feche o Pata anterior pelo menu **Sair**. Baixe o instalador **x64** para Intel ou AMD, ou **arm64** para Windows ARM.
+2. Abra o Pata e siga o [pareamento inicial](docs/pareamento.md). Confira o código antes de confiar no plugin. A primeira conexão é recusada até você confirmar.
+3. Abra outra conversa no Texugueiro e peça “Abra a Calculadora, faça 6 × 7 e leia o resultado”. Confira **42** na tela.
+4. Use **Parar tudo** na bandeja ou **Ctrl+Shift+F12** quando o atalho estiver disponível. Para remover a confiança salva, escolha **Revogar acesso local**.
 
-Para trabalhar apenas no navegador, deixe o controle da tela desligado. A lista de domínios bloqueados da extensão vale somente para as ferramentas do Chrome. O acesso à tela também permite ver informações privadas de outros aplicativos.
+O desktop local pareado fica disponível até uma pausa. Abrir o Pata novamente reativa o acesso local pareado. Os canais SSH e de perfis do Chrome exigem autorização temporária separada. O pareamento identifica o plugin. Programas com os mesmos privilégios da sua conta podem executar o plugin ou ler sua chave.
 
-## Primeiro teste no Texugueiro
+Em **Verificar atualizações**, confira a versão disponível e abra o GitHub para baixar o instalador compatível. A instalação da beta é manual.
 
-1. Baixe o [instalador experimental](https://github.com/luizgdemarchi/ai-browser-agent/actions/runs/50857821479) em **Artifacts**. Escolha a arquitetura do computador e extraia o ZIP. Se o sistema exigir uma assinatura, aguarde a versão assinada.
-2. Abra o Pata na sessão gráfica que deseja controlar. Confira se o ícone aparece na bandeja ou na barra de menus.
-3. Em **Extensões** do Texugueiro, importe o [plugin local do Pata](integrations/texugueiro). O Texugueiro precisa encontrar o comando `node` e usar a mesma pasta pessoal do aplicativo. O projeto foi testado com Node.js 24.
-4. Na bandeja, marque **Tela, mouse e teclado** e confirme o acesso. Abra uma conversa e faça o pedido abaixo.
+Os pacotes antigos de macOS e Linux são anteriores ao pareamento obrigatório. Não os use para obter as proteções da Beta 4.
 
-> Abra a Calculadora, faça 6 × 7 e leia o resultado na tela.
-
-Confira se a Calculadora mostra **42**. Em seguida, selecione **Parar tudo**. Se o atalho aparecer no menu, também pode usar **Ctrl+Shift+F12** ou **⌘+Shift+F12** no Mac.
-
-A permissão vale para todos os clientes conectados ao canal escolhido. **Parar tudo** encerra as conexões gerenciadas pela bandeja. Ações já executadas permanecem feitas. Desative servidores de automação independentes se quiser controlar todo o acesso por esse menu.
-
-| Sistema | Arquivo | Antes do teste |
-| --- | --- | --- |
-| Windows x64 ou ARM64 | `.exe` | Abra o Pata na sessão do usuário que vai acompanhar o teste. |
-| macOS Intel ou Apple Silicon | `.dmg` | Confira as permissões de Acessibilidade e Gravação de Tela. |
-| Linux x64 ou ARM64 | `.AppImage` | Permita a execução do arquivo e habilite a bandeja. Wayland pode limitar capturas, entrada e atalhos. |
-
-O pacote para Apple Silicon foi gerado em um Mac Intel. A execução em hardware Apple Silicon ainda precisa de validação.
+<details>
+<summary>Opcional · Usar a extensão com vários perfis do Chrome</summary>
 
 ## Usar dois perfis do Chrome
 
 Imagine que o Chrome já está conectado às contas pessoal e profissional. Para abrir uma página na conta profissional, pareie os dois perfis uma vez e escolha o código correspondente em cada conversa.
 
-1. Com o Pata aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/ai-browser-agent/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
+1. Com o Pata aberto, inicie uma conversa com o plugin e autorize **Perfis do Chrome**. Baixe **Pata-Chrome** nos [artefatos da integração contínua](https://github.com/luizgdemarchi/pata/actions/workflows/ci.yml) e extraia o ZIP em uma pasta permanente.
 2. Em cada perfil do Chrome 116 ou superior, abra `chrome://extensions`, ative **Modo do desenvolvedor**, escolha **Carregar sem compactação** e selecione a pasta que contém `manifest.json`.
 3. Abra **Opções** da extensão. Copie o conteúdo de `~/.ai-browser-agent/token` ou, no Windows, `%USERPROFILE%\.ai-browser-agent\token`. Cole no campo de token e clique em **Salvar token**. Use o mesmo token nos dois perfis e mantenha-o fora do chat.
 4. Ligue a extensão em cada perfil. O indicador `ON` confirma a conexão. Anote o código mostrado no perfil profissional e substitua o exemplo abaixo.
@@ -53,6 +38,8 @@ Imagine que o Chrome já está conectado às contas pessoal e profissional. Para
 O código identifica o perfil, enquanto o token permite conectar a extensão ao servidor. Ao trocar de perfil, o agente deve listar as abas novamente. A escolha não troca o usuário do sistema nem muda a janela em foco.
 
 Se você abrir uma aba do agente, o trabalho nela pausa. Para continuar, saia da aba e peça **“retome essa aba”**. Quando uma captura precisar de foco, a autorização vale para uma única captura e a aba fica visível.
+
+</details>
 
 ## Permissões e histórico
 
@@ -64,7 +51,7 @@ Se você abrir uma aba do agente, o trabalho nela pausa. Para continuar, saia da
 
 | Sintoma | O que conferir |
 | --- | --- |
-| Acesso negado | Veja se os dez minutos expiraram e se você liberou o canal certo, local ou SSH. Depois de uma parada, reabra a conversa se necessário. |
+| Acesso negado | Confira o pareamento e se o canal está pausado. Autorizações temporárias duram dez minutos. Depois de uma parada, reabra a conversa se necessário. |
 | Ícone com `!` | Abra o cliente MCP e confira se a porta em **Opções** coincide com a do servidor. O padrão é `8765`. |
 | Token recusado | Salve novamente o token da máquina onde o servidor roda. Clientes que compartilham a porta precisam usar o mesmo `AI_BROWSER_HOME`. |
 | Perfil ausente | Abra o perfil, ligue a extensão e compare o código no ícone com a lista do agente. |
@@ -82,14 +69,14 @@ Com Node.js 24 no PATH, escolha um dos clientes e abra uma sessão nova depois d
 **Claude Code**
 
 ```text
-/plugin marketplace add luizgdemarchi/ai-browser-agent
+/plugin marketplace add luizgdemarchi/pata
 /plugin install ai-browser-agent@ai-browser-agent
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add luizgdemarchi/ai-browser-agent
+codex plugin marketplace add luizgdemarchi/pata
 codex plugin add ai-browser-agent@ai-browser-agent
 ```
 
