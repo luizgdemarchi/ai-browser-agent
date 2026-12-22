@@ -1,3 +1,4 @@
+const { pairing } = require("./pairing.cjs");
 const { spawn } = require("node:child_process");
 const { createServer } = require("node:net");
 const { randomUUID } = require("node:crypto");
@@ -13,6 +14,7 @@ function broker({ root, commands, autoLocal = false, changed = () => {}, now = D
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   // Unix socket paths are limited to 104 bytes on macOS. mkdtemp creates a private directory.
   const sockets = process.platform === "win32" ? null : fs.mkdtempSync("/tmp/pata-");
+  const peers = pairing(root, now, changed, session);
   let history = [];
   try { history = JSON.parse(fs.readFileSync(audit, "utf8")).slice(-100); } catch {}
   function log(event) {
@@ -24,11 +26,13 @@ function broker({ root, commands, autoLocal = false, changed = () => {}, now = D
   }
   function allowed(key) { return now() < (grants.get(key) || 0); }
   function stop(key) {
+    peers.cancel(key);
     if (key) grants.delete(key); else grants.clear();
     for (const c of clients) if (!key || key === c.key) c.close();
     log("Pausa · " + (key || "tudo"));
   }
   function allow(key) {
+    if (!peers.paired(key.split("/")[0])) return;
     const continuous = autoLocal && key === "local/desktop";
     grants.set(key, continuous ? Infinity : now() + 600000);
     log((continuous ? "Até pausar · " : "10 min · ") + key);
@@ -88,7 +92,7 @@ function broker({ root, commands, autoLocal = false, changed = () => {}, now = D
     for (const source of Object.keys(endpoints)) for (const channel of Object.keys(commands)) {
       const id = randomUUID();
       const path = process.platform === "win32" ? "\\\\.\\pipe\\pata-" + id : join(sockets, id + ".sock");
-      const server = createServer(s => session(s, source + "/" + channel, channel));
+      const server = createServer(s => peers.accept(s, source + "/" + channel, channel));
       servers.push(server);
       await new Promise((resolve, reject) => server.once("error", reject).listen(path, resolve));
       endpoints[source][channel] = path;
@@ -97,7 +101,18 @@ function broker({ root, commands, autoLocal = false, changed = () => {}, now = D
     if (autoLocal && commands.desktop) allow("local/desktop");
     return endpoints;
   }
-  return { start, stop, allow, allowed, history: () => history.slice(), clear() {
+  return { start, stop, allow, allowed, paired: peers.paired, pending: peers.pending,
+    approve(source, code) {
+      if (!peers.approve(source, code)) return false;
+      log("Pareado · " + source);
+      if (autoLocal && source === "local") allow("local/desktop");
+      return true;
+    },
+    forget(source) {
+      stop();
+      peers.forget(source);
+      log("Pareamento removido · " + source);
+    }, history: () => history.slice(), clear() {
     history = [];
     fs.rmSync(audit, { force: true });
     changed();
