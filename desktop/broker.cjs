@@ -4,7 +4,7 @@ const { randomUUID } = require("node:crypto");
 const { join } = require("node:path");
 const fs = require("node:fs");
 
-function broker({ root, commands, changed = () => {}, now = Date.now }) {
+function broker({ root, commands, autoLocal = false, changed = () => {}, now = Date.now }) {
   const clients = new Set();
   const servers = [];
   const file = join(root, "session.json");
@@ -29,8 +29,9 @@ function broker({ root, commands, changed = () => {}, now = Date.now }) {
     log("Pausa · " + (key || "tudo"));
   }
   function allow(key) {
-    grants.set(key, now() + 600000);
-    log("10 min · " + key);
+    const continuous = autoLocal && key === "local/desktop";
+    grants.set(key, continuous ? Infinity : now() + 600000);
+    log((continuous ? "Até pausar · " : "10 min · ") + key);
   }
   function session(socket, key, channel) {
     if (clients.size >= 12) return socket.destroy();
@@ -93,6 +94,7 @@ function broker({ root, commands, changed = () => {}, now = Date.now }) {
       endpoints[source][channel] = path;
     }
     fs.writeFileSync(file, JSON.stringify(endpoints), { mode: 0o600 });
+    if (autoLocal && commands.desktop) allow("local/desktop");
     return endpoints;
   }
   return { start, stop, allow, allowed, history: () => history.slice(), clear() {
