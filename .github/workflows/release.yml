@@ -3,8 +3,6 @@ name: release
 on:
   workflow_dispatch:
   push:
-    branches: ["texugueiro/**"]
-    paths: [".github/workflows/release.yml"]
     tags: ["v*"]
 
 permissions:
@@ -25,7 +23,7 @@ jobs:
         run: test "$READY" = true
   desktop:
     needs: signing
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/desktop.yml
     secrets: inherit
   release:
@@ -54,10 +52,6 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match package.json version $version" >&2
             exit 1
           fi
-      - name: Package the extension
-        run: |
-          cd dist/extension
-          zip -r "../../ai-browser-agent-extension-${GITHUB_REF_NAME}.zip" .
       - uses: actions/download-artifact@v4
         with:
           pattern: Pata-*
@@ -67,5 +61,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "ai-browser-agent-extension-${GITHUB_REF_NAME}.zip" \
+          gh release create "$GITHUB_REF_NAME" \
             installers/* --title "$GITHUB_REF_NAME" --generate-notes
