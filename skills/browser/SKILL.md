@@ -139,7 +139,7 @@ yet (see the error table first). Walk the user through these steps, one at a tim
 for them:
 
 1. Download the optional Pata-Chrome artifact from a successful main run:
-   https://github.com/luizgdemarchi/pata/actions/workflows/ci.yml
+   https://github.com/luizgdemarchi/pata-desktop/actions/workflows/ci.yml
 2. Unzip it, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**
    and choose the unzipped folder.
 3. Open the extension's **Options** (right-click the extension icon → Options). Copy the
