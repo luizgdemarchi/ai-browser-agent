@@ -1,13 +1,14 @@
-const { app, Tray, Menu, globalShortcut, dialog, nativeImage, powerMonitor } = require("electron");
+const { app, Tray, Menu, globalShortcut, dialog, shell, nativeImage, powerMonitor } = require("electron");
 const { join } = require("node:path");
 const { homedir } = require("node:os");
 const fs = require("node:fs");
 const { broker } = require("./broker.cjs");
+const { checkUpdates, releasesUrl } = require("./check-updates.cjs");
 const autoLocal = require("./package.json").pataAutoLocal === true;
 const root = join(homedir(), ".pata");
 const resources = process.resourcesPath;
 const shortcut = "CommandOrControl+Shift+F12";
-let tray, control, timer, updateState = "Atualizações", updater, registered;
+let tray, control, timer, checking = false, updater, registered;
 const labels = {
   "local/desktop": autoLocal ? "Tela, mouse e teclado · até pausar" : "Tela, mouse e teclado",
   "local/chrome": "Perfis do Chrome",
@@ -44,22 +45,51 @@ function menu() {
       })),
       { label: "Limpar histórico", click: () => control.clear() },
     ] },
-    { label: updateState, enabled: !!updater, click: () => updater.checkForUpdates().catch(() => {}) },
+    { type: "separator" },
+    { label: "Versão " + app.getVersion(), enabled: false },
+    { label: checking ? "Verificando…" : "Verificar atualizações", enabled: !checking, click: manualCheck },
     { label: "Sair", click: () => app.quit() },
   ]));
 }
+async function manualCheck() {
+  if (checking) return;
+  checking = true;
+  menu();
+  const version = app.getVersion();
+  try {
+    let info;
+    try {
+      const next = await checkUpdates({ version, autoLocal });
+      info = next ? {
+        message: "Nova versão disponível · " + next.version,
+        detail: "Versão instalada: " + version + "\nNa página da versão, baixe " + next.name,
+        url: next.url,
+      } : { message: "O Pata está atualizado", detail: "Versão instalada: " + version };
+    } catch {
+      info = { message: "Não foi possível verificar atualizações",
+        detail: "Versão instalada: " + version + "\nConfira a conexão ou consulte as versões no GitHub.", url: releasesUrl };
+    }
+    const { response } = await dialog.showMessageBox({
+      title: "Pata", message: info.message, detail: info.detail,
+      buttons: info.url ? ["Fechar", "Abrir no GitHub"] : ["Fechar"], cancelId: 0, defaultId: 0,
+    });
+    if (response === 1 && info.url) await shell.openExternal(info.url);
+  } catch {
+    dialog.showErrorBox("Pata", "Não foi possível abrir a página de versões. " + releasesUrl);
+  } finally {
+    checking = false;
+    if (tray && !tray.isDestroyed()) menu();
+  }
+}
 function updates() {
   // Opt in through release builds only. Unsigned test packages never self-update.
-  if (!fs.existsSync(join(resources, "updates-enabled"))) {
-    updateState = "Atualizações desativadas nesta compilação";
-    return menu();
-  }
+  if (!fs.existsSync(join(resources, "updates-enabled"))) return;
   updater = require("electron-updater").autoUpdater;
   updater.channel = "latest-" + process.arch;
   updater.allowDowngrade = false;
   updater.allowPrerelease = false;
   updater.autoInstallOnAppQuit = false;
-  updater.on("error", () => { updateState = "Erro ao atualizar · Tentar de novo"; menu(); });
+  updater.on("error", () => console.error("Falha na atualização automática."));
   updater.on("update-downloaded", () => {
     control.stop();
     if (dialog.showMessageBoxSync({ message: "Reiniciar para atualizar o Pata?", buttons: ["Depois", "Reiniciar"], cancelId: 0 }) === 1)
