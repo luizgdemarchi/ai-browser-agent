@@ -113,7 +113,9 @@ jobs:
           file="dist/Pata-$version-macOS-$arch.dmg"
           app=$(find dist -name pata-desktop.app -prune -print -quit)
           test -n "$app"
-          lipo "$app/Contents/MacOS/pata-desktop" -verify_arch "$arch"
+          cpu=$arch
+          if [[ "$arch" == x64 ]]; then cpu=x86_64; fi
+          lipo "$app/Contents/MacOS/pata-desktop" -verify_arch "$cpu"
           if [[ ! -f "$file" ]]; then
             hdiutil create -volname pata-desktop -srcfolder "$app" -format UDZO "$file"
           fi
