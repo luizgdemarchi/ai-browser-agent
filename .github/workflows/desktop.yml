@@ -49,7 +49,7 @@ jobs:
           CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_PASSWORD) || '' }}
       - name: Verify Apple Silicon application architecture
         if: env.PATA_CROSS_MAC_ARM64 == 'true'
-        run: lipo desktop/dist/mac-arm64/Pata.app/Contents/MacOS/Pata -verify_arch arm64
+        run: lipo desktop/dist/mac-arm64/pata-desktop.app/Contents/MacOS/pata-desktop -verify_arch arm64
       - name: Require an installer for the target system
         shell: bash
         run: |
