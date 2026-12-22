@@ -1,13 +1,13 @@
 # pata-desktop no Windows · Beta 4
 
-Antes de instalar, use **Parar tudo** e **Sair** na versão anterior. Remova integrações diretas que controlem o desktop fora da bandeja. Instale o aplicativo da [Beta 4](https://github.com/luizgdemarchi/pata/releases/tag/pata-local-0.3.0-beta.4) e abra o pata-desktop. O instalador experimental ainda não tem assinatura de distribuição. Se o Windows exigir uma assinatura, aguarde a versão assinada.
+Antes de instalar, use **Parar tudo** e **Sair** na versão anterior. Remova integrações diretas que controlem o desktop fora da bandeja. Instale o aplicativo da [Beta 4](https://github.com/luizgdemarchi/pata-desktop/releases/tag/pata-local-0.3.0-beta.4) e abra o pata-desktop. O instalador experimental ainda não tem assinatura de distribuição. Se o Windows exigir uma assinatura, aguarde a versão assinada.
 
 ## Parear uma vez
 
 1. No Texugueiro local, substitua o plugin anterior. Em **Extensões → Instalar do GitHub**, cole o endereço abaixo, clique em **Buscar pacotes** e instale **pata**. Requer Node.js 24 e a mesma conta do Windows que executa a bandeja.
 
    ```text
-   https://github.com/luizgdemarchi/pata/tree/pata-local-0.3.0-beta.4/integrations/texugueiro
+   https://github.com/luizgdemarchi/pata-desktop/tree/pata-local-0.3.0-beta.4/integrations/texugueiro
    ```
 
 2. Abra uma nova conversa. A primeira tentativa de conexão é recusada para que você possa conferir a identidade do plugin.

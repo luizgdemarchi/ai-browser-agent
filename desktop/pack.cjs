@@ -10,6 +10,8 @@ if (release) {
   writeFileSync("updates-enabled", "release");
   config.extraResources.push({ from:"updates-enabled", to:"updates-enabled" });
 }
+const system = {win32:"Windows", darwin:"macOS", linux:"Linux"}[process.platform];
+config.artifactName = config.artifactName.replace("${os}", system);
 config.publish.channel = "latest-" + arch;
 build({ targets: platform.createTarget(undefined, Arch[arch]), config, publish:"never" })
   .catch(err => {console.error(err); process.exitCode = 1;});

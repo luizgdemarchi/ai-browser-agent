@@ -1,4 +1,4 @@
-const repo = "luizgdemarchi/pata";
+const repo = "luizgdemarchi/pata-desktop";
 const releasesUrl = "https://github.com/" + repo + "/releases";
 
 // pata-desktop publishes numeric versions and numbered betas. Stable sorts after beta.

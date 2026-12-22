@@ -10,7 +10,7 @@ O histórico em `~/.pata/history.json` guarda até 100 registros de horários, c
 
 ## Usar a partir de outra máquina
 
-O [plugin pata-desktop remoto](https://github.com/luizgdemarchi/pata/tree/pata-local-0.3.0-beta.4/integrations/texugueiro-ssh) usa OpenSSH. Requer uma conexão privada já autorizada até o PC e uma chave dedicada. O pata-desktop não altera o servidor SSH, não abre portas públicas e não aceita senhas interativas. Não compartilhe a chave privada no chat.
+O [plugin pata-desktop remoto](https://github.com/luizgdemarchi/pata-desktop/tree/pata-local-0.3.0-beta.4/integrations/texugueiro-ssh) usa OpenSSH. Requer uma conexão privada já autorizada até o PC e uma chave dedicada. O pata-desktop não altera o servidor SSH, não abre portas públicas e não aceita senhas interativas. Não compartilhe a chave privada no chat.
 
 No PC, salve [relay.cjs](../integrations/texugueiro/relay.cjs) em um caminho estável. Configure a chave pública no OpenSSH do mesmo usuário da bandeja com comando forçado. Em sistemas com suporte a `restrict`, o formato de uma linha de `authorized_keys` é
 
