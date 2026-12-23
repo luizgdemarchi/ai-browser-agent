@@ -103,6 +103,15 @@ async function manualCheck() {
     }
     const next = await checkUpdates({ version: app.getVersion(), autoLocal });
     if (!next) return dialog.showMessageBoxSync({message: "O pata-desktop está atualizado", detail: app.getVersion()});
+    if (next.manualOnly) {
+      const choice = dialog.showMessageBoxSync({
+        title: "pata-desktop", message: "Versão " + next.version + " disponível",
+        detail: "Esta versão exige instalação manual. Abrir a página da versão no GitHub?",
+        buttons: ["Depois", "Abrir no GitHub"], defaultId: 0, cancelId: 0,
+      });
+      if (choice === 1) await shell.openExternal(next.url);
+      return;
+    }
     control.stop();
     const mac = process.platform === "darwin";
     const choice = dialog.showMessageBoxSync({

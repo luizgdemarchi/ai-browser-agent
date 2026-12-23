@@ -48,3 +48,14 @@ it("lets paired Windows installations discover stable v tags", async () => {
   await expect(check([current,stable])).resolves.toMatchObject({version:"0.3.0"});
   await expect(check([stable],"0.3.0")).resolves.toBeNull();
 });
+
+it("requires manual installation for legacy tags and betas, preferring stable v assets on ties", async () => {
+  const legacy = release("0.4.2");
+  const stable = { tag_name: "v0.4.2", assets: [{ state: "uploaded", name: "Pata-0.4.2-Windows-x64.exe" }] };
+  const beta = { tag_name: "v0.4.2-beta.1", assets: [{ state: "uploaded", name: "Pata-0.4.2-beta.1-Windows-x64.exe" }] };
+  await expect(check([legacy])).resolves.toMatchObject({ manualOnly: true });
+  await expect(check([beta])).resolves.toMatchObject({ manualOnly: true });
+  for (const rows of [[legacy, stable], [stable, legacy]]) {
+    await expect(check(rows)).resolves.toMatchObject({ manualOnly: false, name: stable.assets[0].name });
+  }
+});
