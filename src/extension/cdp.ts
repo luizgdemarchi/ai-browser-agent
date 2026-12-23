@@ -87,6 +87,12 @@ export async function ensureAttached(tabId: number, guard: Guard): Promise<void>
   attached.add(tabId);
   await guard();
   await chrome.debugger.sendCommand({ tabId }, "Page.enable").catch(() => {});
+  // Chrome drops mouse and key events on hidden tabs. Emulating focus keeps the page active
+  // without bringing the tab forward. The effect ends when the debugger detaches.
+  await guard();
+  await chrome.debugger
+    .sendCommand({ tabId }, "Emulation.setFocusEmulationEnabled", { enabled: true })
+    .catch(() => {});
 }
 
 export class CaptureUnavailable extends ToolError {
