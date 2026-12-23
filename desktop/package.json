@@ -1,6 +1,6 @@
 {
   "name": "pata-desktop",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Controle da sessão local do pata-desktop",
   "author": "Luiz Gabriel De Marchi Nascimento",
   "main": "main.cjs",
