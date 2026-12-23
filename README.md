@@ -23,7 +23,7 @@ No macOS e Linux, autorize o canal na bandeja por dez minutos após parear. O gu
 
 ## Controles da versão 0.4.0
 
-Escolha **Assistente** para pedir uma leitura da tela enquanto você opera o computador. No Windows, escolha **Protegido** para revisar cada captura e cada ação em um aplicativo autorizado. **Livre** permite controlar a sessão e liberar Chrome ou SSH. Trocar de modo pausa as conexões.
+Escolha **Assistente** para pedir uma leitura da tela enquanto você opera o computador. No Windows, escolha **Protegido** para revisar cada captura e cada ação em um aplicativo autorizado. **Livre** permite controlar a sessão e liberar Chrome ou SSH. Nesse modo, o agente também pode [trabalhar em segundo plano](docs/pata.md#trabalhar-em-segundo-plano) em um aplicativo enquanto você usa outro. Trocar de modo pausa as conexões.
 
 Na bandeja, **Máscaras de captura** cobre áreas fixas escolhidas por você. **Comandos locais → Estado do acesso** mostra se o desktop está liberado. O guia inclui instruções para testar uma máscara, recusar um clique e interromper uma sessão. [Modos, comandos e teste prático](docs/pata.md#modos-de-uso)
 

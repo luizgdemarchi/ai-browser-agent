@@ -18,6 +18,16 @@ O histórico em `~/.pata/history.json` guarda até 100 registros de horários, c
 
 No Protegido, confira o executável, a janela e a ação no diálogo. Uma captura dá origem a uma única tentativa de ação, como clicar, rolar, digitar texto curto ou pressionar uma tecla permitida. Após uma recusa, mudança de foco ou de posição da janela, peça nova captura. A janela pode conter conteúdo sobreposto e um clique aprovado pode alterar dados ou abrir outro aplicativo. Aplicativos elevados ou com janelas hospedadas por outro processo podem ser recusados.
 
+### Trabalhar em segundo plano
+
+No modo Livre, o agente pode operar um aplicativo enquanto você usa outro. Ele escolhe o aplicativo pela lista de janelas abertas e envia cliques e texto só para essa janela, sem trazê-la para a frente nem mover o seu ponteiro. Peça, por exemplo, “preencha o cadastro no aplicativo X em segundo plano”.
+
+- Deixe a janela aberta. Ela pode ficar atrás de outras, mas não minimizada.
+- Alguns aplicativos recusam entrada sem foco, como terminais e telas desenhadas sem controles acessíveis. No Windows, atalhos com Ctrl ou Alt também podem ser recusados. O agente deve avisar e esperar sua decisão.
+- Não use a mesma janela que o agente está operando. Os dois compartilham o texto e o cursor dela.
+- Com máscaras de captura, a lista de aplicativos chega oculta ao agente. Ele só consegue escolher um aplicativo abrindo-o pelo nome.
+- Protegido exige a janela em foco e Assistente não permite escolher aplicativos.
+
 ### Escolher o que aparece na captura
 
 Em **Máscaras de captura**, combine topo e rodapé (15% cada), laterais (25% cada) e centro (50% da largura por 50% da altura). A bandeja pinta essas regiões de preto em cada imagem do desktop antes de enviá-la. No Protegido, as porcentagens se referem à imagem da janela. Se mover o conteúdo, a faixa permanece na mesma parte da imagem. A máscara é manual, sem reconhecimento de senhas, e só cobre as capturas do desktop gerenciadas pela bandeja. As ferramentas da extensão Chrome têm regras próprias.
@@ -30,7 +40,7 @@ Assistente e Protegido exigem pelo menos uma máscara ou a confirmação de **Pe
 
 **Parar tudo** encerra os acessos gerenciados. O atalho global é **Ctrl+Shift+F12** (Windows e Linux) ou **Command+Shift+F12** (macOS) quando registrado. Bloquear a tela ou suspender o sistema também pausa os canais quando o aplicativo recebe o evento. Para retomar, escolha o canal na bandeja e confira a tela antes de repetir uma ação.
 
-No Windows, ative **Pausa automática e Esc duplo** e aguarde o estado **ativos**. Durante os três segundos monitorados após uma ação do desktop, atividade física do mouse ou do teclado pode pausar todos os canais. Para parar fora dessa janela, pressione e solte Esc duas vezes em até 600 ms. Se o observador ficar indisponível, a bandeja pausa os acessos. Use **Diagnóstico local** para conferir o estado do observador, atalho, modo, pareamento, permissões e disponibilidade do driver.
+No Windows, ative **Pausa automática e Esc duplo** e aguarde o estado **ativos**. Durante os três segundos monitorados após uma ação do desktop, atividade física do mouse ou do teclado pode pausar todos os canais. Depois da versão 0.4.1, ações em segundo plano não iniciam esse monitoramento, para você continuar usando o computador. Para parar a qualquer momento, pressione e solte Esc duas vezes em até 600 ms. Se o observador ficar indisponível, a bandeja pausa os acessos. Use **Diagnóstico local** para conferir o estado do observador, atalho, modo, pareamento, permissões e disponibilidade do driver.
 
 Em **Comandos locais**, escolha **Parar tudo**, **Diagnóstico**, **Estado do acesso**, **Que horas são**, **Que dia é hoje** ou **Abrir calculadora** diretamente na bandeja. As cinco primeiras opções funcionam durante a pausa. Abrir a calculadora exige modo Livre, desktop local autorizado, confirmação e calculadora disponível no sistema.
 

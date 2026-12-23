@@ -1,5 +1,5 @@
 const guard = require("./guard.cjs");
-const { isCapture, isObservation, channelAllowed } = require("./modes.cjs");
+const { isCapture, isObservation, isBackground, channelAllowed } = require("./modes.cjs");
 const { redact } = require("./privacy.cjs");
 const { createFeedback } = require("./feedback.cjs");
 const { diagnose } = require("./diagnostics.cjs");
@@ -61,7 +61,9 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     },
     activity(msg, key) {
       if (!key.endsWith("/desktop") || isObservation(msg) || msg.params.name === "get_window_state") return;
-      watcher?.noteAction();
+      // The person keeps using the mouse and keyboard during background work.
+      // Double Esc and the global shortcut still stop it.
+      if (!isBackground(msg)) watcher?.noteAction();
       if (prefs.indicator) feedback.show(msg);
     },
     filter(response, msg, key, session) {

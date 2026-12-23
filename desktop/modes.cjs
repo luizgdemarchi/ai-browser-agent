@@ -30,6 +30,13 @@ function isObservation(msg) {
     (Object.keys(args).length === 0 || args.action === "screenshot");
   return ["screenshot", "desktop_screen", "get_cursor_position", "list_displays"].includes(name) && only(args, []);
 }
+// The driver starts without --foreground, so its packed tools act on the selected
+// window only. They never take the person's focus or pointer, and their
+// coordinates belong to that window's image. Named legacy tools are not covered.
+function isBackground(msg) {
+  const { name, arguments: args = {} } = msg.params ?? {};
+  return name === "apps" || (name === "computer" && record(args) && args.action === undefined);
+}
 function permitted(mode, msg, hasFilter) {
   if (mode === "free") return true;
   if (mode !== "protected" && mode !== "assistant") return false;
@@ -51,4 +58,4 @@ function permitted(mode, msg, hasFilter) {
   return ["click", "double_click", "right_click", "move", "move_mouse", "scroll", "type",
     "type_text", "press_key", "key", "hotkey", "drag", "desktop_input"].includes(name);
 }
-module.exports = { MODES, modeOf, channelAllowed, isCapture, isObservation, permitted };
+module.exports = { MODES, modeOf, channelAllowed, isCapture, isObservation, isBackground, permitted };
