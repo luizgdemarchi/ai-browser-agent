@@ -36,7 +36,11 @@ async function checkUpdates({ version, autoLocal, platform = process.platform, a
     const name = (autoLocal && !tag.startsWith("v") ? "Pata-Local-" : "Pata-") + next + "-" + system + "-" + arch + "." + ext;
     const asset = release.assets?.find(asset => asset.state === "uploaded" && asset.name === name);
     if (!asset) continue;
-    if (!best || newer(numbers, best.numbers)) best = { numbers, digest: asset.digest, size: asset.size, version: next, name, url: releasesUrl + "/tag/" + tag };
+    const manualOnly = !tag.startsWith("v") || numbers[3] !== Infinity;
+    if (!best || newer(numbers, best.numbers) ||
+        (best.manualOnly && !manualOnly && !newer(best.numbers, numbers))) {
+      best = { numbers, manualOnly, digest: asset.digest, size: asset.size, version: next, name, url: releasesUrl + "/tag/" + tag };
+    }
   }
   if (!best) throw Error("No matching releases");
   return newer(best.numbers, current) ? best : null;
