@@ -31,7 +31,7 @@ it("shows a static click-through marker without focus, repositions it, and hides
   feedback.show(call({}));
   feedback.show(call({ action: "screenshot" }));
   expect(options).not.toHaveBeenCalled();
-  feedback.show(call({ view: 2, actions: [{ click: [160, 200] }] }));
+  feedback.show(call({ action: "left_click", coordinate: [160, 200] }));
   expect(options).toHaveBeenCalledWith(expect.objectContaining({
     focusable: false, show: false, transparent: true, alwaysOnTop: true, skipTaskbar: true,
     webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true, javascript: false },
@@ -75,9 +75,21 @@ it("hides stale feedback instead of marking window offsets or the unrelated curs
   feedback.close();
 });
 
+it.each([
+  { view: 2, actions: [{ click: { point: [160, 200] } }] },
+  { view: 2, actions: [{ scroll: { x: 160, y: 200, direction: "down", amount: 3 } }] },
+  { view: 2, actions: [{ type: { name: "Nome", value: "Ada" } }] },
+])("never marks the person's screen or pointer for a background action %#", args => {
+  const { feedback, options, screen } = overlay();
+  feedback.show(call(args));
+  expect(options).not.toHaveBeenCalled();
+  expect(screen.getCursorScreenPoint).not.toHaveBeenCalled();
+  feedback.close();
+});
+
 it("keeps typed values out of the renderer and stops tracking on reset or close, including during load", async () => {
   const { window, loaded, feedback, screen } = overlay();
-  const type = call({ view: 2, actions: [{ type: "never-display-this" }] });
+  const type = call({ action: "type", text: "never-display-this" });
   feedback.show(type);
   expect(window.setPosition).toHaveBeenCalledWith(-132, 58, false);
   expect(JSON.stringify(window.loadURL.mock.calls)).not.toContain("never-display-this");

@@ -172,6 +172,27 @@ it("arms human activity and indicator only for allowed desktop inputs after opt-
   expect(watcher.close).toHaveBeenCalledOnce();
 });
 
+it("lets the person keep working during background actions without disarming the emergency stop", async () => {
+  const watcher = { close: vi.fn(), noteAction: vi.fn() };
+  const startActivity = vi.fn().mockReturnValue(watcher);
+  const { item, hooks, control } = tray({ startActivity });
+  await item("Pausa automática").click();
+  const { status, pause } = startActivity.mock.calls[0][0];
+  status("Pausa automática e Esc duplo · ativos");
+  const act = (name: string, args: object) =>
+    hooks.activity({ method: "tools/call", params: { name, arguments: args } }, "local/desktop");
+  act("apps", { select: 9 });
+  act("computer", { view: 2, actions: [{ click: { row: 1 } }] });
+  expect(watcher.noteAction).not.toHaveBeenCalled();
+  act("computer", { action: "left_click", coordinate: [20, 30] });
+  act("click", { pid: 9, delivery_mode: "foreground", x: 20, y: 30 });
+  act("bring_to_front", { pid: 9 });
+  expect(watcher.noteAction).toHaveBeenCalledTimes(3);
+  control.stop.mockClear();
+  pause("Esc duplo");
+  expect(control.stop).toHaveBeenCalledOnce();
+});
+
 it("starts voice only on demand, ignores stale commands after stop and supports manual commands", async () => {
   let finish!: (label: string) => void;
   const listen = vi.fn().mockImplementation(() => new Promise<string>(resolve => { finish = resolve; }));

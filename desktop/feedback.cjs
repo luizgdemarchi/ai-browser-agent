@@ -1,5 +1,5 @@
 const { createDelta } = require("./feedback-delta.cjs");
-const { isObservation, isCapture } = require("./modes.cjs");
+const { isObservation, isCapture, isBackground } = require("./modes.cjs");
 
 // The renderer is static. No tool arguments, labels, images or coordinates
 // enter the document. Only the main process positions the window.
@@ -14,9 +14,7 @@ b { position:absolute; top:1px; right:1px; padding:2px 5px; border-radius:6px;
 </style><div></div><b>IA</b>`;
 
 function target(args, screen) {
-  const packed = args?.actions?.[0];
-  const value = packed?.click ?? packed?.move ?? packed?.scroll ??
-    (typeof args?.action === "object" ? args.action : args);
+  const value = typeof args?.action === "object" ? args.action : args;
   const point = value?.coordinate ?? value;
   const [x, y] = Array.isArray(point) ? point : [point?.x, point?.y];
   if (![x, y].every(n => Number.isInteger(n) && Math.abs(n) < 1000000)) return;
@@ -64,7 +62,7 @@ function createFeedback({ BrowserWindow, screen, nativeImage }) {
     try {
       const args = msg.params?.arguments;
       // Window actions lack a verified screen origin and may leave the cursor elsewhere.
-      if (args?.target?.kind === "window" || args?.window_id != null) return hide();
+      if (isBackground(msg) || args?.target?.kind === "window" || args?.window_id != null) return hide();
       clearTimeout(hideTimer);
       clearInterval(follow);
       if (!win || win.isDestroyed()) { destroy(); open(); }
