@@ -86,7 +86,7 @@ it("stops between fields, blocks closing and ignores dialogs on pause", async ()
   onEvent.addListener.mock.calls[0][0]({ tabId: 2 }, "Page.javascriptDialogOpening", { type: "alert" });
   await expect(runTool("close_tab", { tabId: (data as { id: string }).id }, ctx)).rejects.toMatchObject({ code: "TAB_PAUSED" });
   expect(tabs.remove).not.toHaveBeenCalled();
-  expect(sendCommand.mock.calls.map(c => c[1])).toEqual(["Page.enable", "Input.dispatchKeyEvent", "Input.dispatchKeyEvent", "Input.insertText"]);
+  expect(sendCommand.mock.calls.map(c => c[1])).toEqual(["Page.enable", "Emulation.setFocusEmulationEnabled", "Input.dispatchKeyEvent", "Input.dispatchKeyEvent", "Input.insertText"]);
 });
 
 it.each(["activation", "popup"])("stops a click after %s", async cause => {
@@ -101,7 +101,7 @@ it.each(["activation", "popup"])("stops a click after %s", async cause => {
     return {};
   });
   await expect(runTool("click", { index: 1 }, ctx)).rejects.toThrow(cause === "popup" ? /popup/i : /TAB_PAUSED/);
-  expect(sendCommand.mock.calls.map(c => c[1])).toEqual(["Page.enable", "Input.dispatchMouseEvent"]);
+  expect(sendCommand.mock.calls.map(c => c[1])).toEqual(["Page.enable", "Emulation.setFocusEmulationEnabled", "Input.dispatchMouseEvent"]);
 });
 
 it("stops before keyUp and insertText if the user activates during keyDown", async () => {
@@ -113,7 +113,7 @@ it("stops before keyUp and insertText if the user activates during keyDown", asy
     return {};
   });
   await expect(runTool("type", { index: 1, text: "value" }, ctx)).rejects.toMatchObject({ code: "TAB_PAUSED" });
-  expect(sendCommand.mock.calls.map(c => c[1])).toEqual(["Page.enable", "Input.dispatchKeyEvent"]);
+  expect(sendCommand.mock.calls.map(c => c[1])).toEqual(["Page.enable", "Emulation.setFocusEmulationEnabled", "Input.dispatchKeyEvent"]);
 });
 
 it("navigates only the owned tab and clears a blocked redirect without activating it", async () => {
@@ -322,4 +322,16 @@ it.each(["pause", "navigation"])("cancels activation on %s during the final docu
   });
   await expect(runTool("screenshot", { tabId, focusToken }, ctx)).rejects.toThrow();
   expect(tabs.update).not.toHaveBeenCalled();
+});
+
+it.each([["click", { index: 1 }], ["type", { index: 1, text: "value", submit: true }]] as const)("makes a hidden tab act as focused before %s", async (tool, args) => {
+  const { runTool, sendCommand } = await setup();
+  await runTool("new_tab", { url }, ctx);
+  await runTool("read_page", {}, ctx);
+  await runTool(tool, args, ctx);
+  const calls = sendCommand.mock.calls.map(c => c[1]);
+  const focus = calls.indexOf("Emulation.setFocusEmulationEnabled");
+  expect(focus).toBeGreaterThan(-1);
+  expect(focus).toBeLessThan(calls.findIndex(m => m.startsWith("Input.")));
+  expect((sendCommand.mock.calls[focus] as unknown[])[2]).toEqual({ enabled: true });
 });
