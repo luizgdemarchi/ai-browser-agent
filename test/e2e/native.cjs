@@ -195,8 +195,15 @@ async function main() {
       assert.ok(first, "Explorador não abriu a pasta de teste");
       const id = Number(/\[(\d+)\]/.exec(first)[1]);
       await cover(person.id);
-      const folder = await quietly(() => call("screenshot", { window: id, wait_ms: 1500 }));
-      const element = control(folder, /^(ListItem|DataItem).*PataDestino/);
+      // Explorer loads the contents independently from the title bar.
+      let folder;
+      const item = /^(ListItem|DataItem).*PataDestino/;
+      const loaded = await until(async () => {
+        folder = await quietly(() => call("screenshot", { window: id, wait_ms: 500 }));
+        return /\[\d+\]\s+(ListItem|DataItem).*PataDestino/.test(folder.text);
+      }, 2);
+      assert.ok(loaded, "Conteúdo ausente · " + (folder.text.split("\n").find(line => line.includes(name)) ?? folder.text.split("\n")[1]));
+      const element = control(folder, item);
       await quietly(() => call("click", { view: folder.view, element, count: 2 }));
       const last = await until(() => findWindow(name));
       assert.ok(last, "O Explorador não entrou na subpasta");
