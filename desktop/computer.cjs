@@ -149,6 +149,8 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
     const mode = { delivery_mode: args.foreground ? "foreground" : "background" };
     if (args.element !== undefined) {
       if (!view.snapshot) refuse("ELEMENT_NOT_FOUND", "Esta captura não tem controles numerados. Use x,y.");
+      // Linux AT-SPI tokens already bind both the process and the window.
+      if (platform === "linux") delete target.window_id;
       Object.assign(target, { element_token: view.snapshot + ":" + args.element });
     }
     if (args.x !== undefined) Object.assign(target, { x: args.x, y: args.y });
@@ -156,7 +158,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       case "click": return ["click", { ...target, ...mode, button: args.button ?? "left", count: args.count ?? 1,
         ...(args.modifiers?.length ? { modifier: args.modifiers } : {}) }];
       case "type_text": return ["type_text", { ...target, ...mode, text: args.text, literal: true }];
-      case "set_value": return ["set_value", { ...target, value: args.value }];
+      case "set_value": return ["set_value", { ...target, ...(platform === "linux" ? mode : {}), value: args.value }];
       case "press_keys": return args.keys.length === 1 ? ["press_key", { ...target, ...mode, key: args.keys[0] }] :
         ["hotkey", { ...target, ...mode, keys: args.keys }];
       case "scroll": return ["scroll", { ...target, ...mode, direction: args.direction, amount: args.amount ?? 3 }];
