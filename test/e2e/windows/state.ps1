@@ -25,6 +25,11 @@ public static class Session {
     try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }
     catch { return "unknown"; }
   }
+  public static void DismissSearch() {
+    if (Owner() != "SearchHost") return;
+    keybd_event(0x1B, 0, 0, UIntPtr.Zero);
+    keybd_event(0x1B, 0, 2, UIntPtr.Zero);
+  }
   public static void Front(long window) {
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
     SetForegroundWindow(new IntPtr(window));
@@ -42,6 +47,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     continue
   }
   switch ($part[0]) {
+    'dismissSearch' { [Session]::DismissSearch(); Start-Sleep -Milliseconds 500 }
     'front' { [Session]::Front([long]$part[1]); Start-Sleep -Milliseconds 300 }
     'point' { [Session]::MoveTo([int]$part[1], [int]$part[2]) }
     'minimize' { [Session]::Minimize([long]$part[1]); Start-Sleep -Milliseconds 500 }

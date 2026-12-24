@@ -64,6 +64,8 @@ async function main() {
   async function cover(id) {
     // Startup windows on hosted machines can briefly take focus back.
     const ready = await until(async () => {
+      // The Windows 11 ARM runner sometimes starts with Search open.
+      if (await state("owner") === "SearchHost") await state("dismissSearch");
       await state("front " + id);
       await delay(300);
       return (await state()).focus === id;
@@ -98,7 +100,12 @@ async function main() {
       return displays.text.replaceAll("\n", " | ");
     });
     await check("captura uma janela coberta com os controles", async () => {
-      shot = await quietly(() => call("screenshot", { window: target.id }));
+      // The form can paint before its accessibility provider is ready.
+      const ready = await until(async () => {
+        shot = await quietly(() => call("screenshot", { window: target.id }));
+        return /Contar/.test(shot.text) && /Nome/.test(shot.text);
+      }, 1);
+      assert.ok(ready, "Controles da janela indisponíveis · " + shot.text.slice(0, 300));
       assert.ok(shot.image?.data.length > 2000);
       control(shot, /Contar/);
       return shot.text.split("\n")[0];
