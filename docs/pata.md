@@ -31,6 +31,10 @@ Alguns aplicativos só aceitam entrada quando estão em foco. No Windows, isso v
 
 Aplicativos abertos como administrador, a tela de bloqueio e as telas de consentimento do Windows ficam fora do alcance.
 
+No Linux, o driver lê os controles acessíveis por AT-SPI. Prefira ações pelo número do controle. Quando o sistema não informa a ordem das janelas, escolha a janela explicitamente em `list_windows` antes de capturar. O aplicativo deve estar aberto na sessão gráfica de quem autorizou o acesso, inclusive para clientes SSH.
+
+Em Wayland, o compositor pode omitir a imagem ou impedir a ativação de uma janela. Se não for possível confirmar a identidade da janela, interrompa a tarefa. X11 é a sessão testada em Ubuntu x64 e ARM64.
+
 ### Vários monitores
 
 O agente captura uma janela em qualquer monitor ou um monitor inteiro pelo número. As posições são convertidas para a escala de cada monitor. Se você conectar, remover ou reorganizar monitores durante o trabalho, a captura anterior deixa de valer e ele precisa olhar de novo.

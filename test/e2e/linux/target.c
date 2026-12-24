@@ -4,6 +4,10 @@
 static void changed(GtkEntry *entry, gpointer data) {
   g_print("entry=%s\n", gtk_entry_get_text(entry));
 }
+static gboolean key_pressed(GtkWidget *widget, GdkEventKey *event, gpointer data) {
+  if (event->keyval == GDK_KEY_End) g_print("end-key\n");
+  return FALSE;
+}
 static void clicked(GtkButton *button, gpointer data) {
   g_print("clicked\n");
 }
@@ -21,6 +25,7 @@ int main(int argc, char **argv) {
   gtk_container_add(GTK_CONTAINER(box), button);
   g_signal_connect(entry, "changed", G_CALLBACK(changed), NULL);
   g_signal_connect(button, "clicked", G_CALLBACK(clicked), NULL);
+  g_signal_connect(window, "key-press-event", G_CALLBACK(key_pressed), NULL);
   gtk_widget_show_all(window);
   gtk_main();
   return 0;

@@ -30,8 +30,8 @@ async function main() {
     const target = await form("PataTarget");
     const person = await form("PataPerson");
     x("windowmove", target.id, "20", "40");
-    x("windowmove", person.id, "500", "40");
-    x("mousemove", "600", "120");
+    x("windowmove", person.id, "20", "40");
+    x("mousemove", "200", "120");
     execFileSync("xclip", ["-selection", "clipboard"], { input: "PataClipboard", stdio: ["pipe", "ignore", "ignore"] });
     await delay(800);
     const before = state();
@@ -61,6 +61,7 @@ async function main() {
     assert.equal(x("getactivewindow"), target.id);
     const front = await call("screenshot", { window });
     await call("press_keys", { view: front.view, keys: ["end"], foreground: true });
+    assert.match(target.events(), /end-key/);
     assert.equal(person.events(), "");
   } finally {
     for (const child of children) child.kill();

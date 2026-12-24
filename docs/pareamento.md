@@ -22,7 +22,7 @@ Abra o pata-desktop antes de continuar.
 https://github.com/luizgdemarchi/pata-desktop/tree/main/integrations/texugueiro
 ```
 
-**Claude Code e Codex, com o comando da bandeja.** Escolha **Conectar um cliente**, copie o comando do seu agente e execute-o no terminal. No Windows e no macOS, ele usa o próprio aplicativo instalado e dispensa o Node.js.
+**Claude Code e Codex, com o comando da bandeja.** Escolha **Conectar um cliente**, copie o comando do seu agente e execute-o no terminal. O comando usa o próprio aplicativo e dispensa a instalação do Node.js. No Linux, mantenha o AppImage no mesmo caminho. Se mover o arquivo, gere o comando novamente.
 
 **Claude Code e Codex, com o plugin.** O plugin acrescenta as instruções de uso para o agente. Requer Node.js no PATH. Não use junto com o comando da bandeja, para não duplicar as ferramentas.
 

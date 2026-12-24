@@ -21,9 +21,13 @@ it("runs the relay with the installed application, so Windows and macOS need no 
 it("copies the relay out of an AppImage, whose own path changes at every start", () => {
   const data = mkdtempSync(join(tmpdir(), "it's "));
   try {
-    const [claude] = clients({ root: data, resources: root, platform: "linux" });
-    expect(claude.text).toBe(`claude mcp add --scope user pata-desktop -- node '${join(data, "relay.cjs").replace("'", "'\\''")}' desktop`);
-    expect(claude.detail).toContain("Node.js");
+    const appImage = "/opt/Pata Desktop.AppImage";
+    const [claude, codex, other] = clients({ root: data, resources: root, platform: "linux", appImage });
+    expect(claude.text).toBe(`claude mcp add --env ELECTRON_RUN_AS_NODE=1 --scope user pata-desktop -- '${appImage}' '${join(data, "relay.cjs").replace("'", "'\\''")}' desktop`);
+    expect(codex.text).toContain("--env ELECTRON_RUN_AS_NODE=1 pata-desktop -- '" + appImage + "'");
+    expect(JSON.parse(other.text).mcpServers["pata-desktop"]).toEqual({
+      command: appImage, args: [join(data, "relay.cjs"), "desktop"], env: { ELECTRON_RUN_AS_NODE: "1" }
+    });
     expect(readFileSync(join(data, "relay.cjs"), "utf8")).toBe("code");
   } finally { rmSync(data, { recursive: true, force: true }); }
 });
