@@ -19,14 +19,14 @@ function diagnose({ root, resources, control, registered, electron, mode, activi
     if (!entry || path.isAbsolute(entry) || entry.split(/[\\/]/).includes("..")) return false;
     return fileAvailable(path.join(dir, entry), platform === "win32" ? R_OK : X_OK);
   });
-  const plugin = check(() => fileAvailable(path.join(resources, "plugin", "server.mjs"), R_OK));
+  const relay = check(() => fileAvailable(path.join(resources, "relay.cjs"), R_OK));
   const session = check(() => {
     fs.accessSync(root, W_OK);
     return fileAvailable(path.join(root, "session.json"), R_OK);
   });
   const lines = [
-    "Instalação · " + (driver && plugin ? "driver e plugin presentes" :
-      "reinstale o aplicativo. Componente indisponível: " + [!driver && "driver", !plugin && "plugin"].filter(Boolean).join(", ")),
+    "Instalação · " + (driver && relay ? "motor de controle e conector presentes" :
+      "reinstale o aplicativo. Componente indisponível: " + [!driver && "motor de controle", !relay && "conector"].filter(Boolean).join(", ")),
     "Sessão local · " + (session ? "arquivo de sessão legível e pasta gravável" :
       "verifique as permissões da pasta .pata e reinicie o aplicativo"),
   ];
@@ -53,12 +53,10 @@ function diagnose({ root, resources, control, registered, electron, mode, activi
     const pending = paired === false && check(() => Boolean(control.pending(source)));
     const pairing = paired === true ? "pareado" : paired !== false || pending === undefined ? "pareamento a confirmar" :
       pending ? "pedido pendente. Confira o código ao parear pela bandeja" :
-      "sem pareamento. Para conectar, abra o plugin e pareie pela bandeja";
-    const channels = [["desktop", "desktop"], ["chrome", "Chrome"]].map(([channel, label]) => {
-      const allowed = check(() => control.allowed(source + "/" + channel));
-      return label + " " + (allowed === true ? "liberado" : allowed === false ? "pausado" : "a confirmar");
-    });
-    lines.push(name + " · " + pairing + " · " + channels.join(", "));
+      "sem pareamento. Para conectar, abra uma conversa no cliente e pareie pela bandeja";
+    const allowed = check(() => control.allowed(source + "/desktop"));
+    lines.push(name + " · " + pairing + " · controle " +
+      (allowed === true ? "liberado" : allowed === false ? "pausado" : "a confirmar"));
   }
   const names = new Map([["free", "Livre"], ["protected", "Protegido"], ["assistant", "Assistente"]]);
   lines.push("Modo · " + (names.get(mode) || "a confirmar"),

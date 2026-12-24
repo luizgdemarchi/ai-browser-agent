@@ -1,8 +1,6 @@
-const { randomInt, randomUUID } = require("node:crypto");
 const { isDeepStrictEqual } = require("node:util");
 const { win32 } = require("node:path");
 const { inspect } = require("./guard-windows.cjs");
-const { isCapture, isObservation, permitted } = require("./modes.cjs");
 
 const keys = new Set(["enter", "tab", "space", "backspace", "delete", "home", "end",
   "pageup", "pagedown", "up", "down", "left", "right"]);
@@ -28,114 +26,84 @@ function validWindow(w, apps, point) {
     rect(w.outer) && rect(w.visible) && (point ? positive(w.hit) : w.hit === 0);
 }
 
-// Accept only the intersection of the broker policy and Cua's packed Turn
-// syntax. Never forward a user-supplied target, delivery mode or session.
-function operation(msg, frame) {
-  if (!permitted("protected", msg, true)) return;
-  if (isObservation(msg) && isCapture(msg)) return { name: "get_window_state" };
-  const { name, arguments: args } = msg.params;
-  if (!frame || name !== "computer" || !exact(args, ["view", "actions"]) || args.view !== frame.view) return;
-  const action = args.actions[0];
-  if (exact(action, ["key"]) && keys.has(action.key))
-    return { name: "press_key", args: { key: action.key }, detail: "Pressionar a tecla " + action.key };
-  let xy, op;
-  if (exact(action, ["click"])) {
-    xy = exact(action.click, ["point"]) ? action.click.point : action.click;
-    op = { name: "click", args: {}, detail: "Clicar" };
-  } else if (exact(action, ["type"]) && exact(action.type, ["point", "value"])) {
-    const { point, value } = action.type;
-    if (typeof value !== "string" || !value.length || value.length > 256 || unsafe.test(value)) return;
-    xy = point;
-    op = { name: "type_text", args: { text: value }, detail: "Digitar " + JSON.stringify(value) };
-  } else if (exact(action, ["scroll"]) && exact(action.scroll, ["x", "y", "direction", "amount"])) {
-    const { x, y, direction, amount } = action.scroll;
-    const directions = new Map([["up", "cima"], ["down", "baixo"], ["left", "esquerda"], ["right", "direita"]]);
-    if (!directions.has(direction) || !positive(amount) || amount > 50) return;
-    xy = [x, y];
-    op = { name: "scroll", args: { direction, amount }, detail: "Rolar " + amount + " para " + directions.get(direction) };
+// Protected mode accepts a narrower input than the tools do: explicit pixels,
+// one plain key or short plain text. No element numbers, shortcuts, extra
+// buttons or foreground delivery, because the dialog could not describe them.
+const directions = new Map([["up", "cima"], ["down", "baixo"], ["left", "esquerda"], ["right", "direita"]]);
+function operation({ name, args }, frame) {
+  if (name === "screenshot") return exact(args, []) || exact(args, ["window"]) ? { capture: true } : undefined;
+  if (!frame || args.view !== frame.view) return;
+  if (name === "press_keys") return exact(args, ["view", "keys"]) && args.keys.length === 1 && keys.has(args.keys[0]) ?
+    { detail: "Pressionar a tecla " + args.keys[0] } : undefined;
+  let detail;
+  if (name === "click" && exact(args, ["view", "x", "y"])) detail = "Clicar";
+  else if (name === "type_text" && exact(args, ["view", "x", "y", "text"])) {
+    if (args.text.length > 256 || unsafe.test(args.text)) return;
+    detail = "Digitar " + JSON.stringify(args.text);
+  } else if (name === "scroll" && exact(args, ["view", "x", "y", "direction", "amount"])) {
+    detail = "Rolar " + args.amount + " para " + directions.get(args.direction);
   } else return;
   const { width, height } = frame;
   const { outer, visible } = frame.window;
   const matches = r => r.right - r.left === width && r.bottom - r.top === height;
   if (!matches(outer) && !matches(visible)) return;
   if (matches(outer) && matches(visible) && (outer.left !== visible.left || outer.top !== visible.top)) return;
-  if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isSafeInteger)) return;
-  const [x, y] = xy;
-  if (x < 0 || y < 0 || x >= width || y >= height) return;
-  op.point = { x, y, width, height };
-  Object.assign(op.args, { x, y });
-  op.detail += " na posição (" + x + ", " + y + ") da captura";
-  return op;
+  const { x, y } = args;
+  if (![x, y].every(Number.isSafeInteger) || x < 0 || y < 0 || x >= width || y >= height) return;
+  return { detail: detail + " na posição (" + x + ", " + y + ") da captura", point: { x, y, width, height } };
 }
 
 function createGuard(readWindow = inspect) {
   const sessions = new WeakMap();
   let busy = false;
-  async function authorize(msg, { apps, dialog, session } = {}) {
+  // Resolves to false or to the only window the approved call may touch.
+  async function authorize(call, { apps, dialog, session } = {}) {
     if (busy || !session || typeof session !== "object" || !Array.isArray(apps) || !apps.length) return false;
     busy = true;
     try {
-      if (msg?.jsonrpc !== "2.0" || msg.method !== "tools/call" || !exact(msg, ["jsonrpc", "id", "method", "params"]) ||
-          !(typeof msg.id === "string" || Number.isSafeInteger(msg.id))) return false;
-      const state = sessions.get(session) || { label: randomUUID() };
+      const state = sessions.get(session) || {};
       if (state.pending) return false;
-      const op = operation(msg, state.frame);
+      const op = operation(call, state.frame);
       if (!op) return false;
-      const capture = op.name === "get_window_state";
       const frame = state.frame;
       delete state.frame; // One attempt, including denial, consumes this view.
       const before = await readWindow(op.point);
       if (!validWindow(before, apps, op.point)) return false;
-      if (!capture && !isDeepStrictEqual({ ...before, hit: 0 }, frame.window)) return false;
+      if (op.capture ? call.args.window !== undefined && call.args.window !== before.hwnd
+        : !isDeepStrictEqual({ ...before, hit: 0 }, frame.window)) return false;
       const decision = await dialog.showMessageBox({
         type: "warning", title: "pata-desktop · Protegido",
-        message: capture ? "Compartilhar uma captura desta janela?" : "Permitir esta ação uma vez?",
+        message: op.capture ? "Compartilhar uma captura desta janela?" : "Permitir esta ação uma vez?",
         detail: before.exe + "\nJanela " + before.hwnd + " · PID " + before.pid + "\n\n" +
-          (capture ? "A imagem pode incluir dados privados, janelas sobrepostas ou conteúdo de outros apps. Confira a tela antes de compartilhar."
+          (op.capture ? "A imagem pode incluir dados privados, janelas sobrepostas ou conteúdo de outros apps. Confira a tela antes de compartilhar."
             : op.detail + ".\nA ação pode alterar dados ou abrir outro aplicativo."),
-        buttons: ["Cancelar", capture ? "Compartilhar uma vez" : "Permitir uma vez"], defaultId: 0, cancelId: 0,
+        buttons: ["Cancelar", op.capture ? "Compartilhar uma vez" : "Permitir uma vez"], defaultId: 0, cancelId: 0,
       });
       if (decision?.response !== 1) return false;
       const after = await readWindow(op.point);
       if (!validWindow(after, apps, op.point) || !isDeepStrictEqual(before, after)) return false;
-      const target = { pid: after.pid, window_id: after.hwnd };
-      // Packed computer may target an app selected earlier, even in the
-      // background. Replace the entire call with the exact native route.
-      msg.params = { name: op.name, arguments: capture
-        ? { ...target, session: state.label, include_accessibility_tree: false, include_screenshot: true }
-        : { target: { kind: "window", ...target }, session: state.label, delivery_mode: "background", ...op.args } };
-      state.pending = new WeakRef(msg);
+      state.pending = new WeakRef(call);
       state.window = after;
       sessions.set(session, state);
-      return true;
+      return { id: after.hwnd, pid: after.pid };
     } catch { return false; }
     finally { busy = false; }
   }
 
-  // Call only AFTER strict privacy.redact. Keep a single, local, one-use
-  // view per broker connection, never the returned pixels or the typed text.
-  function record(response, msg, session) {
+  // Call only AFTER privacy.redact. Keep a single, local, one-use view per
+  // connection, never the returned pixels or the typed text.
+  function record(reply, call, session) {
     const state = sessions.get(session);
-    if (!state || !msg || state.pending?.deref() !== msg || response?.id !== msg.id) return null;
+    if (!state || state.pending?.deref() !== call) return null;
     delete state.pending;
-    if (response.error) return response;
-    if (msg.params.name !== "get_window_state") {
-      return { jsonrpc: "2.0", id: msg.id, result: { content: [
-        { type: "text", text: "Ação enviada. Solicite uma nova captura para verificar o resultado." },
-      ] } };
-    }
-    const images = response.result?.content?.filter(item => item.type === "image");
-    if (images?.length !== 1 || images[0].mimeType !== "image/png") return null;
-    const header = Buffer.from(images[0].data.slice(0, 32), "base64");
+    if (reply.error || call.name !== "screenshot") return reply;
+    if (reply.image?.mimeType !== "image/png" || !positive(reply.view)) return null;
+    const header = Buffer.from(reply.image.data.slice(0, 32), "base64");
     if (header.length !== 24 || header.toString("hex", 0, 16) !== "89504e470d0a1a0a0000000d49484452") return null;
     const width = header.readUInt32BE(16), height = header.readUInt32BE(20);
     if (!width || !height || width * height > 32 * 1024 * 1024) return null;
-    const view = randomInt(1, 2 ** 47);
-    state.frame = { window: state.window, view, width, height };
-    return { jsonrpc: "2.0", id: msg.id, result: {
-      content: [images[0], { type: "text", text: JSON.stringify({ view }) }],
-      structuredContent: { view }, _meta: { "ai.cua/live": { view } },
-    } };
+    state.frame = { window: state.window, view: reply.view, width, height };
+    return reply;
   }
   return { authorize, record };
 }

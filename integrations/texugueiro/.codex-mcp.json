@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "pata-desktop": {
+      "command": "node",
+      "args": [
+        "relay.cjs",
+        "desktop"
+      ],
+      "cwd": "."
+    }
+  }
+}

@@ -9,33 +9,28 @@ import { script } from "../../desktop/guard-windows.cjs";
 const exe = "C:\\Program Files\\Editor\\Editor.exe";
 const bounds = { left: 20, top: 10, right: 820, bottom: 610 };
 const foreground = { exe, hwnd: 17, pid: 9, focus: 24, created: "123456789", outer: bounds, visible: bounds, hit: 0 };
-const call = (args: unknown = {}, name = "computer") =>
-  ({ jsonrpc: "2.0", method: "tools/call", id: 7, params: { name, arguments: args } });
-const step = (view: number, action: unknown) => call({ view, actions: [action] });
-const click = { click: { point: [44, 55] } };
+const call = (args: Record<string, unknown> = {}, name = "screenshot") => ({ name, args });
+const click = (view: number) => call({ view, x: 44, y: 55 }, "click");
 const image = {
-  type: "image", mimeType: "image/png",
+  mimeType: "image/png",
   // The guard reads IHDR from a PNG already decoded and rebuilt by privacy.redact.
   data: Buffer.from("89504e470d0a1a0a0000000d494844520000032000000258", "hex").toString("base64"),
 };
-const response = { jsonrpc: "2.0", id: 7, result: { content: [image], structuredContent: { view: 0 } } };
+const reply = { notes: ["view 5"], image, view: 5 };
+const target = { id: 17, pid: 9 };
 
 function fixture() {
   const inspect = vi.fn(async (point?: object) => ({ ...foreground, hit: point ? 34 : 0 }));
   const dialog = { showMessageBox: vi.fn(async () => ({ response: 1 })) };
   const guard = createGuard(inspect);
   const session = {}, apps = [exe];
-  const authorize = (msg: ReturnType<typeof call>, connection = session) =>
-    guard.authorize(msg, { dialog, apps, session: connection });
+  const authorize = (request: ReturnType<typeof call>, connection = session) =>
+    guard.authorize(request, { dialog, apps, session: connection });
   async function capture() {
-    const msg = call();
-    expect(await authorize(msg)).toBe(true);
-    const result = guard.record(response, msg, session).result;
-    const view = result.structuredContent.view;
-    expect(view).toBeGreaterThan(0);
-    expect(result._meta["ai.cua/live"].view).toBe(view);
-    expect(result.content).toEqual([image, { type: "text", text: JSON.stringify({ view }) }]);
-    return { view, msg };
+    const request = call();
+    expect(await authorize(request)).toEqual(target);
+    expect(guard.record(reply, request, session)).toBe(reply);
+    return reply.view;
   }
   return { capture, authorize, inspect, dialog, apps, guard, session };
 }
@@ -56,76 +51,67 @@ it("compares the full local executable path and denies missing, malformed or unk
   expect(f.dialog.showMessageBox).not.toHaveBeenCalled();
 });
 
-it("requires explicit local capture consent, binds the backend to a native window and serializes in-flight calls", async () => {
-  const f = fixture(), msg = call();
-  expect(await f.authorize(msg)).toBe(true);
+it("requires explicit local capture consent, names one window and serializes in-flight calls", async () => {
+  const f = fixture(), request = call();
+  expect(await f.authorize(request)).toEqual(target);
   expect(f.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
     cancelId: 0, defaultId: 0, detail: expect.stringContaining("outros apps"),
   }));
-  expect(msg.params).toEqual({ name: "get_window_state", arguments: {
-    pid: 9, window_id: 17, session: expect.any(String), include_screenshot: true, include_accessibility_tree: false,
-  } });
   expect(await f.authorize(call())).toBe(false);
-  expect(f.guard.record(response, msg, {})).toBeNull();
-  expect(f.guard.record(response, call(), f.session)).toBeNull();
-  expect(f.guard.record({ ...response, id: 12 }, msg, f.session)).toBeNull();
-  expect(f.guard.record(response, msg, f.session)).toBeTruthy();
-  expect(f.guard.record(response, msg, f.session)).toBeNull();
+  expect(f.guard.record(reply, request, {})).toBeNull();
+  expect(f.guard.record(reply, call(), f.session)).toBeNull();
+  expect(f.guard.record(reply, request, f.session)).toBe(reply);
+  expect(f.guard.record(reply, request, f.session)).toBeNull();
+  expect(await f.authorize(call({ window: 18 }))).toBe(false);
+  expect(await f.authorize(call({ window: 17 }))).toEqual(target);
 });
 
 it.each([
-  [click, "click", { x: 44, y: 55 }, "44, 55"],
-  [{ click: [44, 55] }, "click", { x: 44, y: 55 }, "44, 55"],
-  [{ type: { point: [0, 0], value: "Olá!" } }, "type_text", { x: 0, y: 0, text: "Olá!" }, "Olá!"],
-  [{ scroll: { x: 799, y: 599, direction: "down", amount: 3 } }, "scroll",
-    { x: 799, y: 599, direction: "down", amount: 3 }, "3 para baixo"],
-  [{ key: "enter" }, "press_key", { key: "enter" }, "enter"],
-] as const)("confirms and pins each native action %j, drops unsolicited images and consumes its view", async (action, name, args, detail) => {
-  const f = fixture(), { view, msg } = await f.capture();
-  const input = step(view, action);
-  expect(await f.authorize(input, {})).toBe(false);
-  expect(await f.authorize(input)).toBe(true);
+  ["click", { x: 44, y: 55 }, "44, 55"],
+  ["type_text", { x: 0, y: 0, text: "Olá!" }, "Olá!"],
+  ["scroll", { x: 799, y: 599, direction: "down", amount: 3 }, "3 para baixo"],
+  ["press_keys", { keys: ["enter"] }, "enter"],
+])("confirms %s %j once and consumes its view", async (name, args, detail) => {
+  const f = fixture(), view = await f.capture();
+  const request = call({ view, ...args }, name);
+  expect(await f.authorize(request, {})).toBe(false);
+  expect(await f.authorize(request)).toEqual(target);
   expect(f.dialog.showMessageBox).toHaveBeenCalledTimes(2);
   expect(f.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
     defaultId: 0, cancelId: 0, detail: expect.stringContaining(detail),
   }));
-  expect(input.params).toEqual({ name, arguments: { target: { kind: "window", pid: 9, window_id: 17 },
-    delivery_mode: "background", ...args, session: (msg.params.arguments as { session: string }).session } });
-  expect(JSON.stringify(f.guard.record(response, input, f.session))).not.toContain(image.data);
-  expect(await f.authorize(step(view, action))).toBe(false);
+  const sent = { notes: ["Ação enviada"] };
+  expect(f.guard.record(sent, request, f.session)).toBe(sent);
+  expect(await f.authorize(call({ view, ...args }, name))).toBe(false);
 });
 
-it("blocks unknown tools, targeting, escape shortcuts, text controls, batches, invalid pixels and reused identifiers", async () => {
-  const f = fixture(), { view } = await f.capture();
-  for (const action of [
-    { key: "alt+tab" }, { key: "win" }, { key: "ctrl+esc" }, { key: "F12" }, { key: ["enter"] },
-    { key: "enter", click: [1, 1] }, { menu: ["File", "Exit"] }, { click: "Save" },
-    { click: { point: [1, 1], pid: 4 } }, { click: [0, 600] }, { click: [800, 0] },
-    { click: [-1, 0] }, { click: [1.1, 0] }, { click: [2, 3, 4] }, { drag: [1, 2, 3, 4] },
-    { type: { point: [1, 2], value: "a\nB" } }, { type: { point: [4, 5], value: "a".repeat(257) } },
-    { scroll: { x: 5, y: 6, direction: "down", amount: 51 } },
-  ]) expect(await f.authorize(step(view, action))).toBe(false);
-  for (const msg of [call({ select: 9 }, "apps"), call({ pid: 9 }, "screenshot"), call({ key: "enter" }, "press_key"),
-    call({ view, actions: [click, click] }), call({ view, actions: [click], target: {} }), step(view + 1, click)]) {
-    expect(await f.authorize(msg)).toBe(false);
-  }
+it("blocks other tools, control numbers, shortcuts, foreground, extra buttons, invalid pixels and reused views", async () => {
+  const f = fixture(), view = await f.capture();
+  const at = { view, x: 1, y: 1 };
+  for (const [name, args] of [
+    ["press_keys", { view, keys: ["alt", "tab"] }], ["press_keys", { view, keys: ["win"] }], ["press_keys", { view, keys: ["f12"] }],
+    ["press_keys", { view, keys: ["enter"], foreground: false }], ["click", { view, element: 3 }], ["click", { ...at, button: "right" }],
+    ["click", { ...at, foreground: true }], ["click", { ...at, y: 600 }], ["click", { ...at, x: 800 }], ["click", { ...at, x: -1 }],
+    ["click", { ...at, x: 1.1 }], ["click", { ...at, view: view + 1 }], ["drag", { view, from_x: 1, from_y: 1, to_x: 2, to_y: 2 }],
+    ["type_text", { ...at, text: "a\nB" }], ["type_text", { ...at, text: "a".repeat(257) }], ["type_text", { view, text: "a" }],
+    ["scroll", { view, direction: "down", amount: 3 }], ["menu", { view, path: ["a"] }], ["focus_window", { window: 17 }],
+    ["open_app", { name: "a" }], ["list_windows", {}], ["screenshot", { display: 1 }], ["screenshot", { query: "a" }],
+  ] as const) expect(await f.authorize(call(args, name)), name + JSON.stringify(args)).toBe(false);
   expect(f.dialog.showMessageBox).toHaveBeenCalledTimes(1);
 });
 
 it("blocks a changed window, process, geometry, focused control or hit-test before or after consent", async () => {
   for (const patch of [{ pid: 7 }, { exe: "C:\\Other.exe" }, { hwnd: 19 }, { focus: 25 },
     { created: "111" }, { outer: { ...bounds, left: 1 } }, { hit: 0 }, { hit: 35 }]) {
-    const f = fixture(), { view } = await f.capture();
+    const f = fixture(), view = await f.capture();
     f.apps.push("C:\\Other.exe");
     f.inspect.mockResolvedValueOnce({ ...foreground, hit: 34 }).mockResolvedValueOnce({ ...foreground, hit: 34, ...patch });
-    const input = step(view, click);
-    expect(await f.authorize(input)).toBe(false);
-    expect(input).toEqual(step(view, click));
-    expect(await f.authorize(step(view, click))).toBe(false);
+    expect(await f.authorize(click(view))).toBe(false);
+    expect(await f.authorize(click(view))).toBe(false);
   }
-  const f = fixture(), { view } = await f.capture();
+  const f = fixture(), view = await f.capture();
   f.inspect.mockResolvedValueOnce({ ...foreground, hwnd: 93, hit: 34 });
-  expect(await f.authorize(step(view, click))).toBe(false);
+  expect(await f.authorize(click(view))).toBe(false);
   expect(f.dialog.showMessageBox).toHaveBeenCalledTimes(1);
 });
 
@@ -136,10 +122,10 @@ it("rejects cancellations, revocation, exceptions, bad images, overlapping dialo
   expect(await f.authorize(call())).toBe(false);
   f.inspect.mockRejectedValueOnce(Error());
   expect(await f.authorize(call())).toBe(false);
-  for (const content of [[], [image, image], [{ ...image, data: "bogus" }]]) {
-    const msg = call();
-    expect(await f.authorize(msg)).toBe(true);
-    expect(f.guard.record({ ...response, result: { content } }, msg, f.session)).toBeNull();
+  for (const patch of [{ image: undefined }, { view: undefined }, { image: { ...image, data: "bogus" } }, { image: { ...image, mimeType: "image/jpeg" } }]) {
+    const request = call();
+    expect(await f.authorize(request)).toEqual(target);
+    expect(f.guard.record({ ...reply, ...patch }, request, f.session)).toBeNull();
   }
   f.dialog.showMessageBox.mockImplementationOnce(async () => {
     expect(await f.authorize(call(), {})).toBe(false);
@@ -164,19 +150,20 @@ it("refuses scaled or ambiguous pointer frames even when the coordinates are ins
   const f = fixture();
   const outer = { ...bounds, right: 1620 }, visible = { ...bounds, right: 1600 };
   f.inspect.mockResolvedValue({ ...foreground, outer, visible });
-  const { view } = await f.capture();
-  expect(await f.authorize(step(view, click))).toBe(false);
+  const view = await f.capture();
+  expect(await f.authorize(click(view))).toBe(false);
   expect(f.inspect).toHaveBeenCalledTimes(2);
 });
 
-it("does not mint a new view after a privacy error or a rejected action", async () => {
-  const f = fixture(), msg = call();
-  const blocked = { id: msg.id, jsonrpc: "2.0", error: { code: -32003, message: "Bloqueado" } };
-  expect(await f.authorize(msg)).toBe(true);
-  expect(f.guard.record(blocked, msg, f.session)).toBe(blocked);
-  const { view } = await f.capture();
+it("does not accept a view after a privacy error or a rejected action", async () => {
+  const f = fixture(), request = call();
+  const blocked = { error: "CAPTURE_BLOCKED", notes: ["Bloqueado"], view: 5 };
+  expect(await f.authorize(request)).toEqual(target);
+  expect(f.guard.record(blocked, request, f.session)).toBe(blocked);
+  expect(await f.authorize(click(5))).toBe(false);
+  const view = await f.capture();
   f.dialog.showMessageBox.mockResolvedValueOnce({ response: 0 });
-  expect(await f.authorize(step(view, click))).toBe(false);
-  expect(await f.authorize(step(view, click))).toBe(false);
+  expect(await f.authorize(click(view))).toBe(false);
+  expect(await f.authorize(click(view))).toBe(false);
   expect(f.dialog.showMessageBox).toHaveBeenCalledTimes(3);
 });

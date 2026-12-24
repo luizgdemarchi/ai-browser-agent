@@ -1,0 +1,250 @@
+// Operates real Windows applications through the packaged tray and its relay.
+// "Without interfering" means that the focused window, the real pointer and the
+// clipboard are the same before and after each background action.
+const { spawn } = require("node:child_process");
+const { existsSync, readFileSync, rmSync } = require("node:fs");
+const { createServer } = require("node:http");
+const { tmpdir } = require("node:os");
+const { join, resolve } = require("node:path");
+const { createInterface } = require("node:readline");
+const { open, delay, assert } = require("./session.cjs");
+
+const report = [];
+let failures = 0;
+async function check(name, run, { optional = false } = {}) {
+  const started = Date.now();
+  let line;
+  try { line = "OK · " + name + " · " + ((await run()) ?? ""); }
+  catch (error) {
+    if (!optional) failures++;
+    line = (optional ? "LIMITE · " : "FALHA · ") + name + " · " + String(error.message).replace(/\s+/g, " ").slice(0, 500);
+  }
+  line += " (" + ((Date.now() - started) / 1000).toFixed(1) + "s)";
+  report.push(line);
+  console.log(line);
+}
+async function until(read, seconds = 8) {
+  for (let i = 0; i < seconds * 10; i++) {
+    const value = await read();
+    if (value) return value;
+    await delay(100);
+  }
+}
+const powershell = (script, ...args) => spawn("powershell.exe",
+  ["-NoLogo", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", resolve("test/e2e/windows", script), ...args],
+  { stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
+const processes = [];
+
+function observer() {
+  const child = powershell("state.ps1");
+  processes.push(child);
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  return async (command = "read") => {
+    child.stdin.write(command + "\n");
+    return JSON.parse((await lines.next()).value);
+  };
+}
+async function form(title, x, y) {
+  const log = join(tmpdir(), "pata-" + title.replace(/\W/g, "") + ".log");
+  rmSync(log, { force: true });
+  processes.push(powershell("target.ps1", "-Log", log, "-Title", title, "-X", String(x), "-Y", String(y)));
+  const read = () => existsSync(log) ? readFileSync(log, "utf8").trim().split(/\r?\n/) : [];
+  const line = await until(() => read().find(item => item.startsWith("janela=")), 40);
+  assert.ok(line, title + " não abriu");
+  return { id: Number(line.slice(7)), events: read, has: text => until(() => read().some(item => item.startsWith(text))) };
+}
+
+async function main() {
+  const session = await open({ auto: true });
+  const { call } = session;
+  const state = observer();
+  const fail = shot => { if (shot.code) throw Error(shot.text); return shot; };
+  const control = (shot, pattern) => {
+    const match = shot.text.split("\n").map(line => /\[(\d+)\]\s+(.*)/.exec(line)).find(item => item && pattern.test(item[2]));
+    if (!match) throw Error("Controle ausente: " + pattern + " em " + shot.text.slice(0, 1500));
+    return Number(match[1]);
+  };
+  // Runs one background action and proves that the person kept everything.
+  async function quietly(action) {
+    const before = await state();
+    const result = fail(await action());
+    assert.deepEqual(await state(), before, "A ação interferiu no foco, no mouse ou na área de transferência");
+    return result;
+  }
+  try {
+    const target = await form("Pata Alvo", 60, 60), person = await form("Pessoa", 40, 40);
+    await state("front " + person.id);
+    await state("point 700 600");
+    const start = await state();
+    let shot;
+
+    await check("a janela da pessoa cobre o alvo e tem o foco", async () => assert.equal(start.focus, person.id));
+    await check("lista monitores e janelas", async () => {
+      const displays = fail(await call("list_displays")), windows = fail(await call("list_windows"));
+      assert.match(windows.text, new RegExp("\\[" + target.id + "\\].*Pata Alvo"));
+      assert.match(windows.text, /Pessoa.*na frente/);
+      return displays.text.replaceAll("\n", " | ");
+    });
+    await check("captura uma janela coberta com os controles", async () => {
+      shot = await quietly(() => call("screenshot", { window: target.id }));
+      assert.ok(shot.image?.data.length > 2000);
+      control(shot, /Contar/);
+      return shot.text.split("\n")[0];
+    });
+    const background = [
+      ["clica em um controle", () => call("click", { view: shot.view, element: control(shot, /Contar/) }), "clique=1"],
+      ["digita em um campo", () => call("type_text", { view: shot.view, element: control(shot, /Nome/), text: "Olá, mundo" }), "nome=Olá, mundo"],
+      ["troca o valor de um campo", () => call("set_value", { view: shot.view, element: control(shot, /Nome/), value: "Ada" }), "nome=Ada"],
+      ["aciona o menu", () => call("menu", { view: shot.view, path: ["Arquivo", "Registrar"] }), "menu"],
+      ["rola uma lista", () => call("scroll", { view: shot.view, element: control(shot, /Lista/), direction: "down", amount: 5 }), "topo="],
+      ["clica em um ponto coberto", () => call("click", { view: shot.view, x: 380, y: 250 }), "baixo="],
+      ["pressiona Enter", () => call("press_keys", { view: shot.view, keys: ["enter"] }), "enter"],
+      ["arrasta", () => call("drag", { view: shot.view, from_x: 330, from_y: 200, to_x: 420, to_y: 300 }), "cima="],
+    ];
+    for (const [name, action, event] of background) await check("segundo plano · " + name, async () => {
+      const count = target.events().length;
+      try { shot = await quietly(action); }
+      catch (error) {
+        shot = fail(await call("screenshot", { window: target.id }));
+        throw error;
+      }
+      assert.ok(await until(() => target.events().slice(count).some(item => item.startsWith(event))), "Sem efeito no aplicativo");
+      return target.events().slice(count).slice(0, 3).join(", ");
+    }, { optional: ["clica em um ponto coberto", "pressiona Enter", "arrasta"].includes(name) });
+
+    await check("primeiro plano exige pedido explícito e move o mouse real", async () => {
+      const screen = fail(await call("screenshot", { display: 1 }));
+      const refused = await call("click", { view: screen.view, x: 10, y: 10 });
+      assert.equal(refused.code, "FOREGROUND_REQUIRED");
+      fail(await call("focus_window", { window: target.id }));
+      assert.equal((await state()).focus, target.id);
+      const now = fail(await call("screenshot", { display: 1 }));
+      const [, width, height] = /imagem de (\d+)×(\d+)/.exec(now.text).map(Number);
+      const count = target.events().length;
+      const native = /monitor 1 · (\d+)×(\d+)/.exec((await call("list_displays")).text).slice(1).map(Number);
+      const point = { x: 440, y: 330 }; // Inside the blue area of the target.
+      fail(await call("click", { view: now.view, x: Math.round(point.x * width / native[0]), y: Math.round(point.y * height / native[1]), foreground: true }));
+      assert.ok(await until(() => target.events().slice(count).some(item => item.startsWith("baixo="))), "O clique não chegou");
+      const pointer = await state();
+      assert.ok(Math.abs(pointer.x - point.x) <= 2 && Math.abs(pointer.y - point.y) <= 2, "Mouse em " + pointer.x + "," + pointer.y);
+      return target.events().slice(count).join(", ");
+    });
+    await check("primeiro plano · teclado e arraste", async () => {
+      shot = fail(await call("screenshot", { window: target.id }));
+      const count = target.events().length;
+      shot = fail(await call("click", { view: shot.view, element: control(shot, /Nome/), foreground: true }));
+      shot = fail(await call("press_keys", { view: shot.view, keys: ["ctrl", "a"], foreground: true }));
+      shot = fail(await call("type_text", { view: shot.view, text: "primeiro plano", foreground: true }));
+      assert.ok(await until(() => target.events().slice(count).includes("nome=primeiro plano")), target.events().slice(count).join(", "));
+      shot = fail(await call("drag", { view: shot.view, from_x: 330, from_y: 200, to_x: 420, to_y: 300, foreground: true }));
+      const down = await until(() => target.events().slice(count).find(item => item.startsWith("baixo=")));
+      const up = await until(() => target.events().slice(count).find(item => item.startsWith("cima=")));
+      assert.ok(down && up && down.slice(6) !== up.slice(5), down + " " + up);
+      return down + " → " + up;
+    });
+    await check("janela minimizada é informada", async () => {
+      await state("minimize " + target.id);
+      assert.equal((await call("screenshot", { window: target.id })).code, "WINDOW_MINIMIZED");
+    });
+    await state("front " + person.id);
+
+    await check("Bloco de Notas em segundo plano", async () => {
+      let note = await quietly(() => call("open_app", { name: "Notepad" }));
+      const text = "pata " + Date.now();
+      note = await quietly(() => call("type_text", { view: note.view, element: control(note, /^(Edit|Document)/), text }));
+      const seen = fail(await call("screenshot", { window: Number(/janela (\d+)/.exec(note.text)[1]) }));
+      assert.ok(seen.text.includes(text), "Texto não apareceu: " + seen.text.slice(0, 600));
+      return seen.text.split("\n")[1];
+    });
+    await check("Explorador de Arquivos em segundo plano", async () => {
+      let folder = await quietly(() => call("open_app", { name: "File Explorer" }));
+      const first = folder.text.split("\n").find(line => line.includes("·") && line.includes('"'));
+      folder = await quietly(() => call("screenshot", { window: Number(/janela (\d+)/.exec(folder.text)[1]), query: "This PC|Este Computador|Documents|Windows" }));
+      folder = await quietly(() => call("click", { view: folder.view, element: control(folder, /(This PC|Documents)/) }));
+      return first + " → " + folder.text.split("\n").slice(0, 3).join(" | ");
+    });
+    await check("terminal", async () => {
+      const file = join(tmpdir(), "pata-terminal.txt");
+      rmSync(file, { force: true });
+      let shell = fail(await call("open_app", { name: "cmd" })), mode = "segundo plano";
+      const id = Number(/janela (\d+)/.exec(shell.text)?.[1]);
+      const type = extra => call("type_text", { view: shell.view, text: 'echo pata> "%TEMP%\\pata-terminal.txt"', ...extra });
+      let typed = await type();
+      if (typed.code === "FOREGROUND_REQUIRED") { mode = "primeiro plano, após aviso claro"; typed = await type({ foreground: true }); }
+      const extra = mode === "segundo plano" ? {} : { foreground: true };
+      let sent = await call("press_keys", { view: fail(typed).view, keys: ["enter"], ...extra });
+      if (sent.code === "FOREGROUND_REQUIRED") {
+        mode += ", Enter em primeiro plano";
+        shell = fail(await call("screenshot", { window: id }));
+        sent = await call("press_keys", { view: shell.view, keys: ["enter"], foreground: true });
+      }
+      fail(sent);
+      assert.ok(await until(() => existsSync(file)), "O comando não rodou: " + sent.text.slice(0, 600));
+      return mode;
+    });
+    await state("front " + person.id);
+    await check("Calculadora", async () => {
+      let calc = await quietly(() => call("open_app", { name: "Calculator" }));
+      const id = Number(/janela (\d+)/.exec(calc.text)[1]);
+      for (const key of [/(Six|"6")/, /(Multiply by|Multiply|"\*")/, /(Seven|"7")/, /(Equals|"=")/]) {
+        if (!key.test(calc.text)) calc = fail(await call("screenshot", { window: id }));
+        calc = await quietly(() => call("click", { view: calc.view, element: control(calc, key) }));
+      }
+      assert.match(calc.text, /\b42\b/);
+      return "6 × 7 = 42";
+    }, { optional: true });
+
+    const visits = [];
+    const page = `<!doctype html><title>Pata Teste</title><label>Nome <input id=n></label><button onclick="fetch('/clique?n='+encodeURIComponent(n.value));document.title='Clicado'">Enviar</button>
+      <div style="height:3000px"></div>`;
+    const server = createServer((request, response) => { visits.push(request.url); response.end(page); }).listen(0, "127.0.0.1");
+    await new Promise(done => server.once("listening", done));
+    await check("navegador sem extensão", async () => {
+      let tab = fail(await call("open_app", { url: "http://127.0.0.1:" + server.address().port + "/" }));
+      const line = await until(async () => (await call("list_windows")).text.split("\n").find(item => item.includes("Pata Teste")), 40);
+      assert.ok(line, "Página não abriu: " + tab.text.slice(0, 300));
+      const id = Number(/\[(\d+)\]/.exec(line)[1]);
+      tab = fail(await call("screenshot", { window: id, wait_ms: 1500 }));
+      let mode = "segundo plano";
+      const step = async (name, args) => {
+        let next = await call(name, { view: tab.view, ...args });
+        if (next.code === "FOREGROUND_REQUIRED") {
+          mode = "com primeiro plano, após aviso claro";
+          next = await call(name, { view: tab.view, ...args, foreground: true });
+        }
+        tab = fail(next);
+      };
+      const find = async pattern => {
+        const found = await until(async () => { tab = fail(await call("screenshot", { window: id, query: "Nome|Enviar" })); return pattern.test(tab.text); }, 20);
+        assert.ok(found, "Página sem controles: " + tab.text.slice(0, 600));
+        return control(tab, pattern);
+      };
+      await step("type_text", { element: await find(/^Edit.*Nome/), text: "Ada" });
+      await step("click", { element: await find(/Button.*Enviar/) });
+      assert.ok(await until(() => visits.includes("/clique?n=Ada")), "Pedidos: " + visits.join(" ") + " · " + tab.text.slice(0, 500));
+      return mode + " · " + line.slice(0, 80);
+    });
+    server.close();
+
+    await check("encerrar a conexão encerra o motor", async () => {
+      await session.close();
+      const list = await new Promise(done => {
+        const child = spawn("tasklist.exe", ["/FI", "IMAGENAME eq cua-driver.exe", "/NH"]);
+        let text = "";
+        child.stdout.on("data", part => { text += part; });
+        child.on("close", () => done(text));
+      });
+      assert.doesNotMatch(list, /cua-driver\.exe/);
+    });
+  } finally {
+    await session.close().catch(() => {});
+    for (const child of processes) child.kill();
+  }
+}
+main().catch(error => { failures++; report.push("FALHA · " + error.stack); console.log(error); }).then(() => {
+  // Annotations stay readable next to the run. Keep each one under the limit.
+  for (let i = 0; i < report.length; i += 7)
+    console.log("::" + (failures ? "error" : "notice") + " title=Controle nativo · " + process.arch + " · " + (i / 7 + 1) + "::" +
+      report.slice(i, i + 7).join("\n").replaceAll("%", "%25").replaceAll("\r", "").replaceAll("\n", "%0A"));
+  process.exit(failures ? 1 : 0);
+});

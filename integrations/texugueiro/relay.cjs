@@ -6,17 +6,20 @@ const { connect } = require("node:net");
 const { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID, sign } = require("node:crypto");
 const forced = process.argv[2] === "--ssh";
 const channel = forced ? process.env.SSH_ORIGINAL_COMMAND : process.argv[2];
-if (!["chrome", "desktop"].includes(channel)) process.exit(2);
+if (channel !== "desktop") process.exit(2);
 const source = forced || process.env.SSH_CONNECTION ? "remote" : "local";
 const root = join(homedir(), ".pata");
 const dir = join(root, "clients");
-const id = createHash("sha256").update(__filename).digest("hex");
+// Claude Code and Codex keep each plugin version in its own folder. The same
+// installation must not ask for pairing again after an update.
+const place = __filename.replace(/([\\/])\d+\.\d+\.\d+[^\\/]*(?=[\\/])/g, "$1*");
+const id = createHash("sha256").update(place).digest("hex");
 const file = join(dir, source + "-" + id + ".pem");
 function identity() {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (!fs.existsSync(file)) {
     const { privateKey } = generateKeyPairSync("ed25519");
-    // Both MCP channels may start concurrently. Publish only a complete key.
+    // Two conversations may start concurrently. Publish only a complete key.
     const temp = join(dir, randomUUID() + ".tmp");
     fs.writeFileSync(temp, privateKey.export({type:"pkcs8",format:"pem"}), {flag:"wx",mode:0o600});
     try { fs.linkSync(temp, file); }
@@ -29,7 +32,12 @@ try {
   const secret = identity();
   const pub = createPublicKey(secret).export({type:"spki",format:"der"}).toString("base64");
   const code = createHash("sha256").update(pub).digest("hex").slice(0,16);
-  fs.writeFileSync(join(dir, source + "-codigo.txt"), code + "\n" + __filename + "\n", {mode:0o600});
+  const trusted = () => {
+    try { return fs.readFileSync(join(root, "trusted-" + source + ".pub"), "utf8").split("\n").includes(pub); }
+    catch { return false; }
+  };
+  // The file shows the client that still has to be compared with the tray.
+  if (!trusted()) fs.writeFileSync(join(dir, source + "-codigo.txt"), code + "\n" + __filename + "\n", {mode:0o600});
   function authenticate() {
     return new Promise((resolve, reject) => {
       const endpoints = JSON.parse(fs.readFileSync(join(root, "session.json"), "utf8"));
@@ -67,13 +75,8 @@ try {
     console.error("Confira o aplicativo e o pareamento na bandeja do pata-desktop. Código " + code);
     process.exit(1);
   };
-  if (source === "local" && channel === "desktop") {
-    const trusted = () => {
-      try { return fs.readFileSync(join(root, "trusted-local.pub"), "utf8") === pub; }
-      catch { return false; }
-    };
-    desktopRelay(authenticate, trusted).catch(fail);
-  } else {
+  if (source === "local") desktopRelay(authenticate, trusted).catch(fail);
+  else {
     authenticate().then(socket => {
       socket.once("close", () => process.exit(0));
       socket.pipe(process.stdout);
@@ -86,7 +89,7 @@ try {
 }
 
 // Keep stdio alive across local tray pauses. Never replay a tool request:
-// the driver may have acted before the connection was interrupted.
+// it may have acted before the connection was interrupted.
 async function desktopRelay(authenticate, trusted) {
   const { createInterface } = require("node:readline");
   const input = createInterface({input:process.stdin, crlfDelay:Infinity});

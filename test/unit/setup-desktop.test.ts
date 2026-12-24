@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect, it } from "vitest";
 // @ts-expect-error standalone installer without type declarations
-import { target, verify, configuration } from "../../scripts/setup-desktop.mjs";
+import { target, verify } from "../../scripts/setup-desktop.mjs";
 
 it.each([
   ["win32", "windows", "zip"],
@@ -25,10 +25,4 @@ it.each([
 it("rejects unknown CPUs and tampered archives", () => {
   expect(() => target("win32", "ia32")).toThrow();
   expect(() => verify(Buffer.from("bad"), target("linux", "x64").sha256)).toThrow(/SHA-256/);
-});
-
-it("keeps native input separate from paired browser profiles", () => {
-  const servers = configuration("/test folder/cua-driver").mcpServers;
-  expect(servers["ai-desktop"]).toEqual({ command: "/test folder/cua-driver", args: ["mcp"] });
-  expect(servers["ai-browser"].env.AI_BROWSER_DESKTOP).toBe("0");
 });

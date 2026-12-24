@@ -1,16 +1,22 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "ai-browser-agent",
-  "description": "pata-desktop lets AI agents control desktop apps and paired Chrome profiles through local MCP tools.",
+  "name": "pata-desktop",
+  "description": "Permite que agentes de IA vejam e controlem os aplicativos do computador pelas APIs nativas do sistema, em primeiro ou segundo plano.",
   "owner": {
-    "name": "luizgdemarchi",
+    "name": "Luiz Gabriel De Marchi Nascimento",
     "url": "https://github.com/luizgdemarchi"
   },
   "plugins": [
     {
-      "name": "ai-browser-agent",
-      "description": "pata-desktop lets AI agents control desktop apps and paired Chrome profiles through local MCP tools.",
-      "source": "./",
+      "name": "pata",
+      "description": "Permite que agentes de IA vejam e controlem os aplicativos do computador pelas APIs nativas do sistema, em primeiro ou segundo plano.",
+      "source": "./integrations/texugueiro",
+      "category": "productivity"
+    },
+    {
+      "name": "pata-remoto",
+      "description": "Controla outro computador com o pata-desktop pela conexão SSH restrita.",
+      "source": "./integrations/texugueiro-ssh",
       "category": "productivity"
     }
   ]

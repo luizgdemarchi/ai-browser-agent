@@ -20,14 +20,13 @@ function context() {
 
 it("reports installed components, session, both clients and existing macOS permissions without prompts", () => {
   mkdirSync(join(root, "driver"));
-  mkdirSync(join(root, "plugin"));
   writeFileSync(join(root, "driver", "entry.txt"), "driver-bin");
   writeFileSync(join(root, "driver", "driver-bin"), "", { mode: 0o700 });
-  writeFileSync(join(root, "plugin", "server.mjs"), "");
+  writeFileSync(join(root, "relay.cjs"), "");
   writeFileSync(join(root, "session.json"), "private-endpoint");
   const input = context();
   const report = diagnose(input, { platform: "darwin" });
-  for (const part of ["driver e plugin presentes", "sessão legível", "Local · pareado · desktop liberado, Chrome pausado",
+  for (const part of ["motor de controle e conector presentes", "sessão legível", "Local · pareado · controle liberado",
     "SSH · pedido pendente", "Tela: permitida", "aplicativo: permitida", "Command+Shift+F12", "Protegido"])
     expect(report).toContain(part);
   expect(input.electron.systemPreferences.isTrustedAccessibilityClient).toHaveBeenCalledWith(false);
@@ -41,8 +40,8 @@ it("explains missing components, denied permissions and shortcut failure without
   input.electron.systemPreferences.isTrustedAccessibilityClient.mockImplementation(() => { throw Error(root); });
   const report = diagnose({ ...input, registered: false, activityStatus: root, mode: root,
     control: { paired: () => false, pending: () => undefined } }, { platform: "darwin" });
-  for (const part of ["reinstale", "driver, plugin", "permissões da pasta", "bloqueada", "Acessibilidade",
-    "sem pareamento", "desktop a confirmar", "Use Parar tudo"])
+  for (const part of ["reinstale", "motor de controle, conector", "permissões da pasta", "bloqueada", "Acessibilidade",
+    "sem pareamento", "controle a confirmar", "Use Parar tudo"])
     expect(report).toContain(part);
   expect(report).not.toContain(root);
 });

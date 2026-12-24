@@ -102,7 +102,7 @@ it("stops on policy changes, gates restricted modes and invalidates prior unmask
   expect(hooks.mode()).toBeNull();
   await item("Permitir capturas").click();
   expect(hooks.mode()).toBe("protected");
-  expect(options.enabled("local/chrome")).toBe(false);
+  expect(options.enabled("remote/desktop")).toBe(false);
   await item("Assistente").click();
   expect(hooks.mode()).toBeNull();
   await item("Direita").click();
@@ -112,42 +112,43 @@ it("stops on policy changes, gates restricted modes and invalidates prior unmask
   expect(readPreferences(root).apps).toEqual([]);
 });
 
-it("updates the incremental reference on click images and preserves it on text acknowledgements", async () => {
+const shot = (data: string, patch: object = {}) => ({ notes: ["view 1"], view: 1, details: "privado",
+  image: { mimeType: "image/png", data: Buffer.concat([pngHeader, Buffer.alloc(16, data)]).toString("base64") }, ...patch });
+const request = { name: "click", args: {} };
+
+it("updates the incremental reference on every image and preserves it on text replies", async () => {
   const { hooks, item, options } = tray({ feedback: undefined });
   await item("Capturas incrementais").click();
   const session = {};
-  const send = (name: string, block: object) => hooks.filter({ jsonrpc: "2.0", id: 1, result: { content: [block] } },
-    { method: "tools/call", params: { name } }, "local/desktop", session).result.content[0];
-  const a = { type: "image", mimeType: "image/jpeg", data: "YQ==" };
-  const first = send("screenshot", a);
-  expect(first.mimeType).toBe("image/png");
-  expect(Buffer.from(send("click", { ...a, data: "Yg==" }).data, "base64").subarray(24)).toEqual(Buffer.alloc(16, 98));
-  expect(send("screenshot", a)).toEqual(first);
-  expect(send("click", { type: "text", text: "ok" }).text).toBe("ok");
-  expect(send("screenshot", a).text).toContain("Sem alterações");
+  const send = (reply: object) => hooks.filter(reply, request, "local/desktop", session);
+  const first = shot("a"), second = shot("b"), text = { notes: ["ok"] };
+  expect(send(first)).toBe(first);
+  expect(send(second)).toBe(second);
+  expect(send(text)).toBe(text);
+  const same = send(shot("b"));
+  expect(same.image).toBeUndefined();
+  expect(same.details).toBe("privado");
+  expect(same.notes.at(-1)).toContain("Sem alterações");
   options.close();
 });
 
-it("never sends unfiltered images to incremental feedback and resets it on pause", async () => {
+it("never sends unfiltered images or texts to incremental feedback and resets it on pause", async () => {
   const { hooks, item, feedback, control } = tray();
-  const request = { method: "tools/call", params: { name: "click" } };
-  const reply = { jsonrpc: "2.0", id: 1, result: { content: [{ type: "image", mimeType: "image/jpeg", data: "YWJj" }], secret: true } };
-  const session = {};
+  const session = {}, reply = shot("a");
   expect(hooks.filter(reply, request, "local/desktop", session)).toBe(reply);
   expect(feedback.delta).not.toHaveBeenCalled();
   await item("Capturas incrementais").click();
   await item("Topo").click();
   const clean = hooks.filter(reply, request, "local/desktop", session);
-  expect(clean.result.secret).toBeUndefined();
-  expect(clean.result.content[0].mimeType).toBe("image/png");
-  expect([...Buffer.from(clean.result.content[0].data, "base64").subarray(24, 28)]).toEqual([0, 0, 0, 255]);
+  expect(clean.details).toBeUndefined();
+  expect([...Buffer.from(clean.image.data, "base64").subarray(24, 28)]).toEqual([0, 0, 0, 255]);
   expect(feedback.delta).toHaveBeenCalledWith(clean, session);
   feedback.reset.mockClear();
   control.stop();
   expect(feedback.reset).toHaveBeenCalledOnce();
 });
 
-it("arms human activity and indicator only for allowed desktop inputs after opt-in", async () => {
+it("arms human activity and indicator only for foreground input after opt-in", async () => {
   const watcher = { close: vi.fn(), noteAction: vi.fn() };
   const startActivity = vi.fn().mockReturnValue(watcher);
   const { item, hooks, feedback, control } = tray({ startActivity });
@@ -158,11 +159,10 @@ it("arms human activity and indicator only for allowed desktop inputs after opt-
   expect(hooks.mode()).toBeNull();
   status("Pausa automática e Esc duplo · ativos");
   await item("Indicador").click();
-  for (const name of ["computer", "get_window_state", "click"])
-    hooks.activity({ method: "tools/call", params: { name } }, "local/desktop");
-  hooks.activity({ method: "tools/call", params: { name: "click" } }, "remote/chrome");
+  const action = { name: "click", background: false, point: { x: 1, y: 2 } };
+  hooks.activity(action, "local/desktop");
   expect(watcher.noteAction).toHaveBeenCalledOnce();
-  expect(feedback.show).toHaveBeenCalledOnce();
+  expect(feedback.show).toHaveBeenCalledExactlyOnceWith(action);
   control.stop.mockClear();
   pause("Esc duplo");
   expect(control.stop).toHaveBeenCalledOnce();
@@ -179,15 +179,11 @@ it("lets the person keep working during background actions without disarming the
   await item("Pausa automática").click();
   const { status, pause } = startActivity.mock.calls[0][0];
   status("Pausa automática e Esc duplo · ativos");
-  const act = (name: string, args: object) =>
-    hooks.activity({ method: "tools/call", params: { name, arguments: args } }, "local/desktop");
-  act("apps", { select: 9 });
-  act("computer", { view: 2, actions: [{ click: { row: 1 } }] });
+  hooks.activity({ name: "open_app", background: true });
+  hooks.activity({ name: "click", background: true });
   expect(watcher.noteAction).not.toHaveBeenCalled();
-  act("computer", { action: "left_click", coordinate: [20, 30] });
-  act("click", { pid: 9, delivery_mode: "foreground", x: 20, y: 30 });
-  act("bring_to_front", { pid: 9 });
-  expect(watcher.noteAction).toHaveBeenCalledTimes(3);
+  hooks.activity({ name: "focus_window", background: false });
+  expect(watcher.noteAction).toHaveBeenCalledOnce();
   control.stop.mockClear();
   pause("Esc duplo");
   expect(control.stop).toHaveBeenCalledOnce();
@@ -249,7 +245,7 @@ it.each(["free", "protected", "assistant", "stop during startup"])("limits autom
     once() { return this; }, listen(_path: string, ready: () => void) { ready(); }, close() {},
   });
   let now = 1;
-  const control = broker({ root, autoLocal: true, now: () => now, commands: { desktop: ["driver"] },
+  const control = broker({ root, autoLocal: true, now: () => now, connect: vi.fn(),
     hooks: { mode: () => mode, stopped } }, { createServer });
   try {
     const startup = control.start();

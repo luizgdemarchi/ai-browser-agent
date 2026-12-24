@@ -1,0 +1,38 @@
+# Answers one line per request with what the person would notice: the focused
+# window, the real pointer and the clipboard sequence number.
+$ErrorActionPreference = 'Stop'
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Session {
+  [StructLayout(LayoutKind.Sequential)] struct Point { public int x, y; }
+  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
+  [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+  public static void Init() { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
+  public static string Read() {
+    Point p; GetCursorPos(out p);
+    return "{\"focus\":" + GetForegroundWindow().ToInt64() + ",\"x\":" + p.x + ",\"y\":" + p.y + ",\"clipboard\":" + GetClipboardSequenceNumber() + "}";
+  }
+  public static void Front(long window) {
+    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    SetForegroundWindow(new IntPtr(window));
+  }
+  public static void Point(int x, int y) { SetCursorPos(x, y); }
+  public static void Minimize(long window) { ShowWindow(new IntPtr(window), 6); }
+}
+'@
+[Session]::Init()
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  $part = $line.Split(' ')
+  switch ($part[0]) {
+    'front' { [Session]::Front([long]$part[1]); Start-Sleep -Milliseconds 300 }
+    'point' { [Session]::Point([int]$part[1], [int]$part[2]) }
+    'minimize' { [Session]::Minimize([long]$part[1]); Start-Sleep -Milliseconds 500 }
+  }
+  [Console]::Out.WriteLine([Session]::Read()); [Console]::Out.Flush()
+}

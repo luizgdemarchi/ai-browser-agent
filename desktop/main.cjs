@@ -1,9 +1,14 @@
 const electron = require("electron");
-const { app, Tray, Menu, globalShortcut, dialog, shell, nativeImage, powerMonitor } = electron;
+const { app, Tray, Menu, clipboard, globalShortcut, dialog, shell, nativeImage, powerMonitor } = electron;
 const { join } = require("node:path");
 const { homedir } = require("node:os");
 const fs = require("node:fs");
 const { broker } = require("./broker.cjs");
+const { createDriver } = require("./driver.cjs");
+const { createDisplays } = require("./displays.cjs");
+const { createComputer } = require("./computer.cjs");
+const { TITLE } = require("./feedback.cjs");
+const { clients } = require("./clients.cjs");
 const { createControls } = require("./tray-controls.cjs");
 const { install } = require("./install-update.cjs");
 const { checkUpdates } = require("./check-updates.cjs");
@@ -14,22 +19,19 @@ const shortcut = "CommandOrControl+Shift+F12";
 let updateStatus, tray, control, options, timer, checking = false, updater, registered;
 const labels = {
   "local/desktop": "Tela, mouse e teclado",
-  "local/chrome": "Perfis do Chrome",
   "remote/desktop": "SSH · Controle do computador",
-  "remote/chrome": "SSH · Perfis do Chrome",
 };
-function pairingItem(source) {
+function pairingItems(source) {
   const name = source === "local" ? "local" : "SSH";
   const paired = control.paired(source);
   const code = control.pending(source);
-  return {
-    label: paired ? "Revogar acesso " + name : "Parear cliente " + name + (code ? " · pedido recebido" : ""),
-    enabled: paired || options.enabled(source + "/desktop"),
+  const pair = {
+    label: "Parear " + (paired ? "outro " : "") + "cliente " + name + (code ? " · pedido recebido" : ""),
+    enabled: options.enabled(source + "/desktop"),
     click: () => {
       try {
-        if (paired) return control.forget(source);
         if (!code || control.pending(source) !== code) {
-          dialog.showMessageBoxSync({message:"Abra uma nova conversa com o plugin atualizado e volte à bandeja em até dois minutos."});
+          dialog.showMessageBoxSync({message:"Abra uma nova conversa no cliente que quer parear e volte à bandeja em até dois minutos."});
           return menu();
         }
         const answer = dialog.showMessageBoxSync({
@@ -44,6 +46,22 @@ function pairingItem(source) {
       } catch { dialog.showErrorBox("pata-desktop", "Não foi possível salvar a alteração. Verifique a pasta .pata."); }
     },
   };
+  if (!paired) return [pair];
+  return [...(code ? [pair] : []), { label: "Revogar acesso " + name, click: () => {
+    try { control.forget(source); }
+    catch { dialog.showErrorBox("pata-desktop", "Não foi possível salvar a alteração. Verifique a pasta .pata."); }
+  } }];
+}
+function clientItems() {
+  return { label: "Conectar um cliente", submenu: clients({ root, resources }).map(({ name, detail, text }) => ({
+    label: name, click: () => {
+      const choice = dialog.showMessageBoxSync({
+        title: "pata-desktop", message: "Conectar " + name, detail: detail + "\n\n" + text,
+        buttons: ["Fechar", "Copiar"], defaultId: 1, cancelId: 0,
+      });
+      if (choice === 1) clipboard.writeText(text);
+    },
+  })) };
 }
 function menu() {
   if (!tray || tray.isDestroyed() || !control) return;
@@ -62,7 +80,7 @@ function menu() {
       const answer = dialog.showMessageBoxSync({
         type: "warning", title: "pata-desktop", message: (observe ? "Observar tela local" : label) + " por 10 minutos?",
         detail: observe ? "O cliente pareado poderá observar sua tela, que pode conter dados privados." :
-          "O cliente pareado com este canal poderá agir com suas permissões. A tela pode conter dados privados.",
+          "O cliente pareado poderá operar qualquer aplicativo aberto, inclusive o navegador, com as suas permissões. A tela pode conter dados privados.",
         buttons: ["Cancelar", "Permitir"], defaultId: 0, cancelId: 0,
       });
       if (answer === 1) control.allow(key); else menu();
@@ -73,7 +91,7 @@ function menu() {
     { label: "Parar tudo", ...(registered ? { accelerator: shortcut } : {}), click: () => control.stop() },
     ...(!registered ? [{ label: "Atalho de parada indisponível", enabled: false }] : []),
     { type: "separator" }, ...options.items(),
-    { type: "separator" }, pairingItem("local"), pairingItem("remote"),
+    { type: "separator" }, clientItems(), ...pairingItems("local"), ...pairingItems("remote"),
     { type: "separator" }, ...items,
     { type: "separator" },
     { label: "Histórico local", submenu: [
@@ -160,11 +178,9 @@ async function start() {
   fs.accessSync(driver);
   tray = new Tray(join(resources, "icons", "icon-32.png"));
   options = createControls({ root, resources, electron, changed: menu, autoLocal });
-  control = broker({ root, autoLocal, changed: menu, hooks: options.hooks, commands: {
-    desktop: [driver, ["mcp", "--direct"], process.env],
-    chrome: [process.execPath, [join(resources, "plugin", "server.mjs")],
-      { ...process.env, ELECTRON_RUN_AS_NODE: "1", AI_BROWSER_DESKTOP: "0" }],
-  } });
+  const displays = createDisplays(electron);
+  control = broker({ root, autoLocal, changed: menu, hooks: options.hooks, connect: () =>
+    createComputer({ driver: createDriver({ program: driver }), displays, ownTitle: TITLE }) });
   try { registered = globalShortcut.register(shortcut, () => control.stop()); } catch { registered = false; }
   options.init(control, registered);
   for (const event of ["lock-screen", "suspend"]) powerMonitor.on(event, () => control.stop());

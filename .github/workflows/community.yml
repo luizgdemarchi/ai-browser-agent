@@ -27,8 +27,7 @@ jobs:
           test "$VERSION" = "$(node -p "require('./desktop/package.json').version")"
           test "$VERSION" = "$(node -p "require('./package.json').version")"
           npm ci --ignore-scripts
-          npm run build
-          git diff --exit-code -- plugin/server.mjs
+          npm run typecheck
           npm test
   desktop:
     needs: validate
@@ -101,29 +100,29 @@ jobs:
           sha256sum -c SHA256SUMS
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           cat > ../notes.md <<NOTES
-          Se você usa a 0.4.0 ou anterior, feche o aplicativo em **Sair** e instale este pacote uma vez. A partir da 0.4.1, **Verificar atualizações** baixa a próxima versão pela bandeja e confere tamanho e SHA-256. No Windows, confirme o instalador. No macOS, arraste o aplicativo do disco aberto para Aplicativos. No Linux, mantenha o AppImage em uma pasta gravável.
+          O pata-desktop agora tem um único modo de operação, o controle nativo do computador. A extensão do Chrome foi removida. O agente opera o navegador como qualquer outro aplicativo.
 
-          ### Novidades da 0.4.2
+          ### Depois de atualizar
 
-          - No modo **Livre**, o agente pode operar um aplicativo em segundo plano enquanto você usa outro. A janela pode ficar atrás de outras, mas não minimizada. Atualize também o plugin para receber as novas instruções.
-          - Com a pausa automática ligada, usar o mouse ou o teclado não interrompe mais ações em segundo plano. Para parar, use Esc duplo, o atalho global ou **Parar tudo**.
-          - O indicador de ações não aparece mais em ações em segundo plano. Antes, ele podia marcar o lugar errado.
+          1. **Texugueiro:** atualize o plugin e abra uma conversa nova.
+          2. **Claude Code e Codex:** remova o plugin antigo \`ai-browser-agent\` e [conecte o agente de novo](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pareamento.md#conectar-o-agente).
+          3. **Chrome:** se instalou a extensão pata-desktop, remova-a em \`chrome://extensions\`. A lista de domínios bloqueados fazia parte dela e deixou de existir.
 
-          Alguns aplicativos exigem foco e podem recusar essas ações. [Como trabalhar em segundo plano](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#trabalhar-em-segundo-plano)
+          Se você usa a 0.4.0 ou anterior, feche o aplicativo em **Sair** e instale este pacote uma vez. A partir da 0.4.1, use **Verificar atualizações** na bandeja.
 
-          ### Modos de acesso
+          ### Novidades da 0.5.0
 
-          - **Livre** é o modo inicial. No Windows, o desktop local pareado fica ativo até uma pausa e volta a ser autorizado ao abrir o aplicativo. No macOS e Linux, autorize por dez minutos na bandeja.
-          - **Assistente** permite observar a tela local por dez minutos e bloqueia cliques e digitação do agente.
-          - **Protegido** exige Windows, um executável autorizado e sua confirmação para cada captura e ação. A permissão dura dez minutos. Uma janela pode exibir conteúdo sobreposto.
+          - Ferramentas novas para listar e capturar janelas e monitores, clicar, digitar, preencher campos, rolar, arrastar, escolher no menu e abrir aplicativos. Cada ação devolve uma captura para o agente conferir o resultado.
+          - As ações em janelas acontecem em segundo plano, sem usar o seu mouse, o seu foco ou a sua área de transferência. Quando um aplicativo não aceita, a ferramenta avisa sem agir e o agente pede a sua concordância.
+          - Suporte a vários monitores, inclusive com escalas diferentes.
+          - **Conectar um cliente**, na bandeja, mostra o comando para Claude Code, Codex e outros clientes MCP. No Windows e no macOS, ele dispensa o Node.js.
+          - Até oito clientes locais podem ficar pareados.
+          - O modo **Assistente** também pode listar e escolher janelas.
+          - Com uma máscara de captura ativa, títulos de janelas e textos de controles também deixam de ser enviados.
 
-          Trocar de modo pausa as conexões. Chrome e SSH exigem autorizações separadas no modo Livre e ficam bloqueados nos outros modos.
+          ### Limites
 
-          ### Controles e limites
-
-          As máscaras cobrem áreas fixas das capturas do desktop. Elas não detectam senhas nem cobrem as ferramentas da extensão Chrome. No Assistente e no Protegido, escolha uma máscara ou permita explicitamente a imagem sem máscara.
-
-          Na bandeja, consulte o diagnóstico, use os comandos locais ou ative o indicador de ações e as capturas incrementais. No Windows, você também pode ativar a pausa por atividade e Esc duplo ou usar comandos de voz. O reconhecimento local escuta um comando por clique e exige microfone e reconhecedor pt-BR. **Parar tudo** encerra os acessos gerenciados e não desfaz ações já enviadas.
+          Janelas minimizadas precisam ser restauradas. Navegadores totalmente cobertos podem enviar uma imagem atrasada. Aplicativos abertos como administrador não podem ser controlados. **Parar tudo** encerra os acessos e não desfaz ações já enviadas.
 
           [Instalação e pareamento](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pareamento.md) · [Modos e teste prático](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#modos-de-uso) · [Verificar assinatura Sigstore](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#distribuição)
 

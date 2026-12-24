@@ -1,6 +1,6 @@
-// Applies to Cua tools/call replies, after the broker has matched the request id.
-// Rectangles are fixed percentages of each returned image, measured from its
-// top-left corner. They don't track moving windows or detect passwords.
+// Runs on every reply before it leaves the computer. Rectangles are fixed
+// percentages of each returned image, measured from its top-left corner. They
+// don't track moving windows or detect passwords.
 const BLACK = Buffer.from([0, 0, 0, 255]);
 const MAX_PIXELS = 32 * 1024 * 1024; // Covers an 8K desktop.
 
@@ -39,63 +39,41 @@ function maskImage({ data, mimeType }, nativeImage, regions) {
   if (clean.isEmpty()) throw Error();
   const png = clean.toPNG();
   if (!Buffer.isBuffer(png) || !png.length) throw Error();
-  return { type: "image", mimeType: "image/png", data: png.toString("base64") };
+  return { mimeType: "image/png", data: png.toString("base64") };
 }
 
-// Packed Cua actions must refer to the previous screenshot's one-use view.
-// Keep just the numeric token, never the live metadata or the driver's text.
-function viewToken(result) {
-  const live = result._meta?.["ai.cua/live"]?.view;
-  for (const view of [live, result.structuredContent?.view]) {
-    if (Number.isSafeInteger(view) && view >= 0) return view;
-  }
-  for (const item of result.content) {
-    if (item.type !== "text") continue;
-    const match = /^\s*(?:view\s*[:=]\s*(\d{1,16})|\{\s*"view"\s*:\s*(\d{1,16})\s*\})\s*$/i.exec(item.text);
-    if (match) {
-      const view = Number(match[1] ?? match[2]);
-      if (Number.isSafeInteger(view)) return view;
-    }
-  }
-}
+const HIDDEN = "Textos e controles ocultos pela proteção de capturas. Use x,y da imagem.";
+const blocked = () => ({ error: "CAPTURE_BLOCKED",
+  notes: ["Resposta bloqueada pela proteção de capturas. Confira a tela antes de repetir a ação."] });
 
-// strict keeps the output allowlist even when the user explicitly opts into
-// unmasked captures. Set capture=false only for non-capture tool requests.
-function redact(response, { nativeImage, regions = [], strict = false, capture = true, allowUnmasked = false } = {}) {
-  if (!strict && Array.isArray(regions) && !regions.length) return response;
-  const id = typeof response?.id === "string" || Number.isSafeInteger(response?.id) ? response.id : null;
-  const blocked = { jsonrpc: "2.0", id, error: { code: -32003,
-    message: "Resposta bloqueada pela proteção de capturas. Confira a tela antes de repetir a ação." } };
+// A reply is { notes, details, discreet, image, view, error }. Application text
+// repeats what the mask covers, so any mask or restricted mode drops `details`
+// and keeps only `discreet`, which has no titles or contents.
+function redact(reply, { nativeImage, regions = [], strict = false, allowUnmasked = false } = {}) {
   try {
-    const result = response?.result;
-    if (id === null || response.jsonrpc !== "2.0" || "error" in response ||
-        !Array.isArray(result?.content) || !result.content.length ||
-        ("isError" in result && result.isError !== false) ||
-        !Array.isArray(regions) || !regions.every(validRegion)) return blocked;
-    const content = [];
-    for (const item of result.content) {
-      if (item?.type === "text" && typeof item.text === "string") continue;
-      if (item?.type !== "image" || (!regions.length && allowUnmasked !== true)) return blocked;
-      content.push(maskImage(item, nativeImage, regions));
+    if (!Array.isArray(regions) || !regions.every(validRegion)) return blocked();
+    if (!strict && !regions.length) return reply;
+    const { notes, discreet, image, view, error, details } = reply;
+    if (!Array.isArray(notes)) return blocked();
+    const output = { notes: [...notes] };
+    if (error !== undefined) output.error = error;
+    if (view !== undefined) output.view = view;
+    if (discreet !== undefined) output.discreet = discreet;
+    else if (details) output.notes.push(HIDDEN);
+    if (image) {
+      if (!regions.length && allowUnmasked !== true) return blocked();
+      output.image = maskImage(image, nativeImage, regions);
     }
-    // The driver can duplicate screenshots in text, structuredContent, _meta
-    // or extra fields on any object. Build every level from scratch.
-    const output = { content };
-    if (!content.length) {
-      if (capture) return blocked;
-      content.push({ type: "text", text: "Resposta recebida. Conteúdo oculto pela proteção de capturas." });
-    } else {
-      const view = viewToken(result);
-      if (view !== undefined) {
-        output.structuredContent = { view };
-        output._meta = { "ai.cua/live": { view } };
-        content.push({ type: "text", text: JSON.stringify({ view }) });
-      }
-    }
-    return { jsonrpc: "2.0", id, result: output };
-  } catch {
-    return blocked;
-  }
+    return output;
+  } catch { return blocked(); }
 }
 
-module.exports = { redact };
+// The only place that writes an MCP result.
+function compose({ notes = [], details, discreet, image, error }) {
+  const text = [error ? "[" + error + "] " + notes.join("\n") : notes.join("\n"), details ?? discreet].filter(Boolean).join("\n");
+  const content = [];
+  if (text) content.push({ type: "text", text });
+  if (image) content.push({ type: "image", mimeType: image.mimeType, data: image.data });
+  return { content, ...(error ? { isError: true } : {}) };
+}
+module.exports = { redact, compose };
