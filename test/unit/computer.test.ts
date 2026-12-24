@@ -85,11 +85,11 @@ it.each([
   ["type_text", { text: "olá", x: 4, y: 5 }, "type_text", { text: "olá", x: 4, y: 5, literal: true, delivery_mode: "background" }],
   ["type_text", { text: "a", foreground: true }, "type_text", { text: "a", literal: true, delivery_mode: "foreground" }],
   ["set_value", { element: 0, value: "" }, "set_value", { element_token: "s00000001:0", value: "" }],
-  ["press_keys", { keys: ["enter"] }, "press_key", { key: "enter", delivery_mode: "background" }],
+  ["press_keys", { keys: ["enter"], element: 0 }, "press_key", { key: "enter", element_token: "s00000001:0", delivery_mode: "background" }],
   ["press_keys", { keys: ["ctrl", "s"] }, "hotkey", { keys: ["ctrl", "s"], delivery_mode: "background" }],
   ["scroll", { direction: "down" }, "scroll", { direction: "down", amount: 3, delivery_mode: "background" }],
   ["drag", { from_x: 1, from_y: 2, to_x: 3, to_y: 4 }, "drag", { from_x: 1, from_y: 2, to_x: 3, to_y: 4, delivery_mode: "background" }],
-  ["menu", { path: ["Arquivo", "Sair"] }, "invoke_menu", { path: ["Arquivo", "Sair"], delivery_mode: "background" }],
+  ["menu", { path: ["Arquivo", "Sair"], foreground: true }, "invoke_menu", { path: ["Arquivo", "Sair"], delivery_mode: "foreground" }],
   ["click", { x: 1, y: 2, button: "right", count: 2, modifiers: ["ctrl"] }, "click",
     { x: 1, y: 2, button: "right", count: 2, modifier: ["ctrl"], delivery_mode: "background" }],
 ])("maps %s %j to the native request", async (name, args, native, expected) => {
@@ -112,6 +112,23 @@ it("explains when the application needs the foreground and keeps the view for an
   state.results.press_key = undefined;
   await expect(run("press_keys", { view: 1, keys: ["enter"], foreground: true })).resolves.toMatchObject({ view: 2 });
   expect(inputs().at(-1)?.[1]).toMatchObject({ delivery_mode: "foreground" });
+});
+
+it("asks first for what would raise a window or be ignored on Windows", async () => {
+  const { run, state, inputs } = fixture();
+  state.windows[1].app_name = "WindowsTerminal.exe";
+  await run("screenshot", { window: 1 });
+  await run("screenshot", { window: 2 });
+  await expect(run("menu", { view: 1, path: ["Arquivo", "Sair"] })).rejects.toMatchObject({ code: "FOREGROUND_REQUIRED" });
+  await expect(run("press_keys", { view: 2, keys: ["enter"] })).rejects.toMatchObject({ code: "FOREGROUND_REQUIRED" });
+  expect(inputs()).toEqual([]);
+  await run("press_keys", { view: 2, keys: ["enter"], foreground: true });
+  expect(inputs()).toHaveLength(1);
+
+  const mac = fixture({ platform: "darwin" });
+  await mac.run("screenshot", { window: 1 });
+  await mac.run("menu", { view: 1, path: ["Arquivo", "Sair"] });
+  expect(mac.inputs()).toEqual([["invoke_menu", { pid: 10, window_id: 1, path: ["Arquivo", "Sair"], delivery_mode: "background" }]]);
 });
 
 it("drops the view after an uncertain failure and never retries by itself", async () => {

@@ -11,7 +11,7 @@ const contract = {
   launch_app: ["name", "urls"], bring_to_front: window, move_cursor: ["scope", "x", "y"],
   click: [...input, "scope", "element_token", "x", "y", "button", "count", "modifier"],
   type_text: [...input, "scope", "element_token", "x", "y", "text", "literal"],
-  set_value: [...window, "element_token", "value"], press_key: [...input, "scope", "key"], hotkey: [...input, "scope", "keys"],
+  set_value: [...window, "element_token", "value"], press_key: [...input, "scope", "element_token", "key"], hotkey: [...input, "scope", "element_token", "keys"],
   scroll: [...input, "scope", "element_token", "x", "y", "direction", "amount"],
   drag: [...input, "scope", "from_x", "from_y", "to_x", "to_y"], invoke_menu: [...input, "path"],
 };

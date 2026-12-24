@@ -24,9 +24,10 @@ No modo Livre, as ações em uma janela acontecem em segundo plano. O agente fal
 
 - Deixe a janela aberta. Ela pode ficar atrás de outras, mas não minimizada.
 - Não use a mesma janela que o agente está operando. Os dois compartilham o texto e o cursor dela.
+- Alguns aplicativos tomam o foco por um instante ao abrir. O pata-desktop devolve a sua janela para a frente. Espere a abertura antes de continuar digitando.
 - Navegadores totalmente cobertos podem parar de desenhar no Windows. Deixe uma parte da janela visível.
 
-Alguns aplicativos só aceitam entrada quando estão em foco. Isso é comum em telas desenhadas sem controles acessíveis, em arrastes e em atalhos com Ctrl ou Alt. Nesses casos, a ferramenta responde `[FOREGROUND_REQUIRED]` sem agir. O agente deve tentar outro caminho e, se não houver, pedir a sua concordância para usar o mouse e o teclado. O mesmo vale para trazer uma janela para a frente e para clicar na captura de um monitor inteiro.
+Alguns aplicativos só aceitam entrada quando estão em foco. No Windows, isso vale para terminais, atalhos com Ctrl ou Alt e a barra de menus. Também é comum em telas desenhadas sem controles acessíveis. Nesses casos, a ferramenta responde `[FOREGROUND_REQUIRED]` sem agir. O agente deve tentar outro caminho e, se não houver, pedir a sua concordância para usar o mouse e o teclado. O mesmo vale para trazer uma janela para a frente e para clicar na captura de um monitor inteiro.
 
 Aplicativos abertos como administrador, a tela de bloqueio e as telas de consentimento do Windows ficam fora do alcance.
 

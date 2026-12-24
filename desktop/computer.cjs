@@ -2,6 +2,8 @@ const { LONG_EDGE } = require("./displays.cjs");
 
 const TEXT_LIMIT = 12000; // Characters of accessibility text per reply.
 const VIEW_LIMIT = 64;
+// These accept a posted key and ignore it.
+const TERMINAL = /^(windowsterminal|mintty|alacritty|wezterm)/i;
 const BROWSER = /edge|chrom|firefox|brave|opera|vivaldi|safari|browser/i;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const refuse = (code, message, details) => { throw Object.assign(Error(message), { code, details }); };
@@ -24,7 +26,7 @@ const refusals = new Map(Object.entries({
   app_unresponsive: ["APP_NOT_RESPONDING", "O aplicativo não está respondendo. Espere e capture de novo."],
 }));
 const needsForeground = ["FOREGROUND_REQUIRED",
-  "Este aplicativo não aceita esta ação em segundo plano. Tente element, set_value ou menu. " +
+  "Este aplicativo não aceita esta ação em segundo plano. Nada foi feito. Tente element ou set_value. " +
   "Se não der, explique que será preciso usar o mouse e o teclado e espere a concordância da pessoa para repetir com foreground."];
 
 function outcome(result) {
@@ -139,6 +141,9 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
 
   // Maps a validated tool call to one native request.
   function windowRequest(name, args, view) {
+    // The driver raises the window for menus on Windows, whatever was asked.
+    if (platform === "win32" && !args.foreground &&
+        (name === "menu" || (name === "press_keys" && TERMINAL.test(view.window.app)))) refuse(...needsForeground);
     const target = { pid: view.window.pid, window_id: view.window.id };
     const mode = { delivery_mode: args.foreground ? "foreground" : "background" };
     if (args.element !== undefined) {

@@ -97,10 +97,9 @@ async function main() {
       ["clica em um controle", () => call("click", { view: shot.view, element: control(shot, /Contar/) }), "clique=1"],
       ["digita em um campo", () => call("type_text", { view: shot.view, element: control(shot, /Nome/), text: "Olá, mundo" }), "nome=Olá, mundo"],
       ["troca o valor de um campo", () => call("set_value", { view: shot.view, element: control(shot, /Nome/), value: "Ada" }), "nome=Ada"],
-      ["aciona o menu", () => call("menu", { view: shot.view, path: ["Arquivo", "Registrar"] }), "menu"],
       ["rola uma lista", () => call("scroll", { view: shot.view, element: control(shot, /Lista/), direction: "down", amount: 5 }), "topo="],
       ["clica em um ponto coberto", () => call("click", { view: shot.view, x: 380, y: 250 }), "baixo="],
-      ["pressiona Enter", () => call("press_keys", { view: shot.view, keys: ["enter"] }), "enter"],
+      ["pressiona Enter em um campo", () => call("press_keys", { view: shot.view, element: control(shot, /Nome/), keys: ["enter"] }), "enter"],
       ["arrasta", () => call("drag", { view: shot.view, from_x: 330, from_y: 200, to_x: 420, to_y: 300 }), "cima="],
     ];
     for (const [name, action, event] of background) await check("segundo plano · " + name, async () => {
@@ -112,7 +111,14 @@ async function main() {
       }
       assert.ok(await until(() => target.events().slice(count).some(item => item.startsWith(event))), "Sem efeito no aplicativo");
       return target.events().slice(count).slice(0, 3).join(", ");
-    }, { optional: ["clica em um ponto coberto", "pressiona Enter", "arrasta"].includes(name) });
+    });
+    await check("menu, atalho e tecla sem alvo avisam que exigem primeiro plano", async () => {
+      const count = target.events().length;
+      for (const [name, args] of [["menu", { path: ["Arquivo", "Registrar"] }], ["press_keys", { keys: ["ctrl", "a"] }]])
+        assert.equal((await call(name, { view: shot.view, ...args })).code, "FOREGROUND_REQUIRED", name);
+      assert.deepEqual(await state(), start);
+      assert.deepEqual(target.events().slice(count), []);
+    });
 
     await check("primeiro plano exige pedido explícito e move o mouse real", async () => {
       const screen = fail(await call("screenshot", { display: 1 }));
@@ -131,13 +137,16 @@ async function main() {
       assert.ok(Math.abs(pointer.x - point.x) <= 2 && Math.abs(pointer.y - point.y) <= 2, "Mouse em " + pointer.x + "," + pointer.y);
       return target.events().slice(count).join(", ");
     });
-    await check("primeiro plano · teclado e arraste", async () => {
+    await check("primeiro plano · teclado, menu e arraste", async () => {
       shot = fail(await call("screenshot", { window: target.id }));
       const count = target.events().length;
       shot = fail(await call("click", { view: shot.view, element: control(shot, /Nome/), foreground: true }));
-      shot = fail(await call("press_keys", { view: shot.view, keys: ["ctrl", "a"], foreground: true }));
+      shot = fail(await call("press_keys", { view: shot.view, keys: ["home"], foreground: true }));
+      shot = fail(await call("press_keys", { view: shot.view, keys: ["shift", "end"], foreground: true }));
       shot = fail(await call("type_text", { view: shot.view, text: "primeiro plano", foreground: true }));
       assert.ok(await until(() => target.events().slice(count).includes("nome=primeiro plano")), target.events().slice(count).join(", "));
+      shot = fail(await call("menu", { view: shot.view, path: ["Arquivo", "Registrar"], foreground: true }));
+      assert.ok(await until(() => target.events().slice(count).includes("menu")), "Menu sem efeito");
       shot = fail(await call("drag", { view: shot.view, from_x: 330, from_y: 200, to_x: 420, to_y: 300, foreground: true }));
       const down = await until(() => target.events().slice(count).find(item => item.startsWith("baixo=")));
       const up = await until(() => target.events().slice(count).find(item => item.startsWith("cima=")));
@@ -163,9 +172,9 @@ async function main() {
       const id = Number(/janela (\d+)/.exec(folder.text)[1]);
       const title = async () => (await call("list_windows")).text.split("\n").find(line => line.startsWith("[" + id + "]"));
       const first = await title();
-      folder = await quietly(() => call("screenshot", { window: id, query: "TreeItem", wait_ms: 1500 }));
-      if (!/TreeItem/.test(folder.text)) folder = await quietly(() => call("screenshot", { window: id }));
-      folder = await quietly(() => call("click", { view: folder.view, element: control(folder, /TreeItem.*"(This PC|Documents|Desktop|Downloads)/) }));
+      folder = await quietly(() => call("screenshot", { window: id, wait_ms: 1500 }));
+      const item = /^(ListItem|TreeItem|DataItem).*"(This PC|Documents|Desktop|Downloads|Pictures|Music|Videos)/;
+      folder = await quietly(() => call("click", { view: folder.view, element: control(folder, item), count: 2 }));
       const last = await until(async () => { const now = await title(); return now !== first && now; });
       assert.ok(last, "A pasta não mudou: " + folder.text.slice(0, 900));
       return first + " → " + last;
@@ -237,7 +246,9 @@ async function main() {
         assert.ok(found, "Página sem o controle " + pattern + ": " + tab.text.slice(tab.text.indexOf("Document"), tab.text.indexOf("Document") + 700));
         return found;
       });
-      await step("type_text", { element: await find(/^Edit.*Nome/), text: "Ada" });
+      const typed = await call("type_text", { element: await find(/^Edit.*Nome/), view: tab.view, text: "x" });
+      assert.equal(typed.code, "FOREGROUND_REQUIRED", typed.text.slice(0, 300));
+      await step("set_value", { element: await find(/^Edit.*Nome/), value: "Ada" });
       await step("click", { element: await find(/Button.*Enviar/) });
       assert.ok(await until(() => visits.includes("/clique?n=Ada")), "Pedidos: " + visits.join(" ") + " · " + tab.text.slice(0, 500));
       return mode + " · " + line.slice(0, 80) + " · " + opened;

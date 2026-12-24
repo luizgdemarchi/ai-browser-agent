@@ -25,7 +25,9 @@ Se o resultado não apareceu ou a ação não foi confirmada, capture de novo an
 | Acionar botão, link, aba ou item | `click` com `element` |
 | Trocar o conteúdo de um campo, marcar uma opção | `set_value` |
 | Acrescentar texto onde está o cursor | `type_text`, com `element` para escolher o campo |
-| Salvar, copiar, abrir uma opção do programa | `menu`, ou o botão da janela, antes de um atalho em `press_keys` |
+| Abrir um item de lista, pasta ou arquivo | `click` com `element` e `count` 2. Um clique só seleciona |
+| Salvar, copiar, abrir uma opção do programa | O botão da janela. No macOS e no Linux, também `menu` |
+| Confirmar com uma tecla | `press_keys` com o `element` que deve recebê-la |
 | Ver mais conteúdo | `scroll` com `element` da área |
 | Achar um controle em uma lista longa | `screenshot` com `query`, por exemplo `Salvar` |
 | Clicar no que só existe na imagem | `click` com `x` e `y` |
@@ -38,7 +40,7 @@ Trabalhe em segundo plano. É o padrão de todas as ações em janelas: a pessoa
 
 `[FOREGROUND_REQUIRED]` quer dizer que o aplicativo só aceita a ação com o mouse, o teclado ou o foco da pessoa. Nada foi feito. Siga esta ordem:
 
-1. Tente a mesma coisa por `element`, `set_value` ou `menu`.
+1. Tente a mesma coisa por `element` ou `set_value`. No Windows, terminais, atalhos com Ctrl ou Alt e `menu` sempre exigem primeiro plano.
 2. Se não der, diga o que precisa fazer e que vai usar o mouse e o teclado por um instante. Espere a concordância.
 3. Repita com `foreground: true`. Volte ao segundo plano na ação seguinte.
 
