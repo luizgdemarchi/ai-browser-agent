@@ -63,11 +63,12 @@ async function main() {
   const state = observer();
   async function cover(id) {
     // Startup windows on hosted machines can briefly take focus back.
-    assert.ok(await until(async () => {
+    const ready = await until(async () => {
       await state("front " + id);
       await delay(300);
       return (await state()).focus === id;
-    }, 2), "Windows não deu foco à janela de teste");
+    }, 4);
+    if (!ready) throw Error("Foco indisponível em " + report.length + " · " + await state("owner") + " · " + JSON.stringify(await state()));
   }
   const fail = shot => { if (shot.code) throw Error(shot.text); return shot; };
   const control = (shot, pattern) => {
@@ -286,7 +287,12 @@ async function main() {
     for (const child of processes) child.kill();
   }
 }
-main().catch(error => { failures++; report.push("FALHA · " + error.stack); console.log(error); }).then(() => {
+main().catch(error => {
+  failures++;
+  failedChecks.push(String(error.message).replace(/\s+/g, " ").slice(0, 160));
+  report.push("FALHA · " + error.stack);
+  console.log(error);
+}).then(() => {
   // Annotations stay readable next to the run. Keep each one under the limit.
   for (let i = 0; i < report.length; i += 7)
     console.log("::" + (failures ? "error" : "notice") + " title=Controle nativo · " + process.arch + " · " + (i / 7 + 1) + "::" +

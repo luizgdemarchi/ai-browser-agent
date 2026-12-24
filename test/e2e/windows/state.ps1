@@ -18,6 +18,13 @@ public static class Session {
     Position p; GetCursorPos(out p);
     return "{\"focus\":" + GetForegroundWindow().ToInt64() + ",\"x\":" + p.x + ",\"y\":" + p.y + ",\"clipboard\":" + GetClipboardSequenceNumber() + "}";
   }
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+  public static string Owner() {
+    uint pid;
+    GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+    try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }
+    catch { return "unknown"; }
+  }
   public static void Front(long window) {
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
     SetForegroundWindow(new IntPtr(window));
@@ -29,6 +36,11 @@ public static class Session {
 [Session]::Init()
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $part = $line.Split(' ')
+  if ($part[0] -eq 'owner') {
+    [Console]::Out.WriteLine((ConvertTo-Json -InputObject ([Session]::Owner()) -Compress))
+    [Console]::Out.Flush()
+    continue
+  }
   switch ($part[0]) {
     'front' { [Session]::Front([long]$part[1]); Start-Sleep -Milliseconds 300 }
     'point' { [Session]::MoveTo([int]$part[1], [int]$part[2]) }
