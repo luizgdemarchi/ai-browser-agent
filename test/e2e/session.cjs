@@ -2,7 +2,7 @@
 // through the relay that ships with it. Only for disposable CI machines.
 const { spawn } = require("node:child_process");
 const { createHash, generateKeyPairSync } = require("node:crypto");
-const { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } = require("node:fs");
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } = require("node:fs");
 const { homedir, tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 const { createInterface } = require("node:readline");
@@ -41,7 +41,7 @@ async function open({ auto }) {
   // Windows applications read the real profile, so only Linux gets another home.
   const home = process.platform === "win32" ? homedir() : mkdtempSync(join(tmpdir(), "pata-home-"));
   const root = join(home, ".pata");
-  rmSync(root, { recursive: true, force: true });
+  mkdirSync(root, { mode: 0o700 }); // Never replace an existing profile.
   mkdirSync(join(root, "clients"), { recursive: true, mode: 0o700 });
   const keys = generateKeyPairSync("ed25519");
   const id = createHash("sha256").update(realpathSync(relay)).digest("hex");

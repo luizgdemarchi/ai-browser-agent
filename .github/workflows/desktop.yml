@@ -117,6 +117,13 @@ jobs:
           app=desktop/dist/mac-arm64/pata-desktop.app
           lipo "$app/Contents/MacOS/pata-desktop" -verify_arch arm64
           lipo "$app/Contents/Resources/driver/$(cat "$app/Contents/Resources/driver/entry.txt")" -verify_arch arm64
+      - name: Ad hoc sign the community Apple Silicon bundle
+        if: env.PATA_CROSS_MAC_ARM64 == 'true'
+        run: |
+          app=desktop/dist/mac-arm64/pata-desktop.app
+          driver="$app/Contents/Resources/driver"
+          codesign --force --sign - "$driver/$(cat "$driver/entry.txt")"
+          codesign --force --deep --sign - "$app"
       - name: Verify Apple Silicon signature
         if: matrix.runner == 'macos-arm64'
         run: |

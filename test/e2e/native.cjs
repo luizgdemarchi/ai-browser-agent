@@ -2,7 +2,7 @@
 // "Without interfering" means that the focused window, the real pointer and the
 // clipboard are the same before and after each background action.
 const { spawn } = require("node:child_process");
-const { existsSync, readFileSync, rmSync } = require("node:fs");
+const { existsSync, readFileSync, rmSync, mkdirSync, mkdtempSync } = require("node:fs");
 const { createServer } = require("node:http");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
@@ -17,7 +17,7 @@ async function check(name, run, { optional = false } = {}) {
   let line;
   try { line = "OK · " + name + " · " + ((await run()) ?? ""); }
   catch (error) {
-    if (!optional) { failures++; failedChecks.push(name); }
+    if (!optional) { failures++; failedChecks.push(name + " (" + String(error.message).split(/\r?\n/)[0].slice(0, 75) + ")"); }
     line = (optional ? "LIMITE · " : "FALHA · ") + name + " · " + String(error.message).replace(/\s+/g, " ").slice(0, 500);
   }
   line += " (" + ((Date.now() - started) / 1000).toFixed(1) + "s)";
@@ -61,6 +61,14 @@ async function main() {
   const session = await open({ auto: true });
   const { call } = session;
   const state = observer();
+  async function cover(id) {
+    // Startup windows on hosted machines can briefly take focus back.
+    assert.ok(await until(async () => {
+      await state("front " + id);
+      await delay(300);
+      return (await state()).focus === id;
+    }, 2), "Windows não deu foco à janela de teste");
+  }
   const fail = shot => { if (shot.code) throw Error(shot.text); return shot; };
   const control = (shot, pattern) => {
     const match = shot.text.split("\n").map(line => /\[(\d+)\]\s+(.*)/.exec(line)).find(item => item && pattern.test(item[2]));
@@ -76,7 +84,7 @@ async function main() {
   }
   try {
     const target = await form("Pata Alvo", 60, 60), person = await form("Pessoa", 40, 40);
-    await state("front " + person.id);
+    await cover(person.id);
     await state("point 700 600");
     const start = await state();
     let shot;
@@ -158,7 +166,7 @@ async function main() {
       await state("minimize " + target.id);
       assert.equal((await call("screenshot", { window: target.id })).code, "WINDOW_MINIMIZED");
     });
-    await state("front " + person.id);
+    await cover(person.id);
 
     await check("Bloco de Notas em segundo plano", async () => {
       let note = await quietly(() => call("open_app", { name: "Notepad" }));
@@ -169,16 +177,22 @@ async function main() {
       return seen.text.split("\n")[1];
     });
     await check("Explorador de Arquivos em segundo plano", async () => {
-      let folder = await quietly(() => call("open_app", { name: "File Explorer" }));
-      const id = Number(/janela (\d+)/.exec(folder.text)[1]);
-      const title = async () => (await call("list_windows")).text.split("\n").find(line => line.startsWith("[" + id + "]"));
-      const first = await title();
-      const caption = line => line?.split(" · ")[1];
-      folder = await quietly(() => call("screenshot", { window: id, wait_ms: 1500 }));
-      const item = /^(ListItem|TreeItem|DataItem).*"(This PC|Documents|Desktop|Downloads|Pictures|Music|Videos)/;
-      folder = await quietly(() => call("click", { view: folder.view, element: control(folder, item), count: 2 }));
-      const last = await until(async () => { const now = await title(); return caption(now) !== caption(first) && now; });
-      assert.ok(last, "A pasta não mudou: " + folder.text.slice(0, 900));
+      const root = mkdtempSync(join(tmpdir(), "PataExplorer-"));
+      const name = "PataDestino";
+      mkdirSync(join(root, name));
+      spawn("explorer.exe", [root], { stdio: "ignore" });
+      const findWindow = async title => (await call("list_windows")).text.split("\n")
+        .find(line => line.includes(title) && /explorer/i.test(line));
+      const first = await until(() => findWindow(root.split("\\").pop()), 20);
+      assert.ok(first, "Explorador não abriu a pasta de teste");
+      const id = Number(/\[(\d+)\]/.exec(first)[1]);
+      await cover(person.id);
+      const folder = await quietly(() => call("screenshot", { window: id, wait_ms: 1500 }));
+      const element = control(folder, /^(ListItem|DataItem).*PataDestino/);
+      await quietly(() => call("click", { view: folder.view, element, count: 2 }));
+      const last = await until(() => findWindow(name));
+      assert.ok(last, "O Explorador não entrou na subpasta");
+      assert.equal((await state()).focus, person.id);
       return first + " → " + last;
     });
     await check("terminal", async () => {
@@ -208,7 +222,7 @@ async function main() {
       }
       throw Error(note + "nenhum terminal aceitou texto");
     });
-    await state("front " + person.id);
+    await cover(person.id);
     await check("Calculadora", async () => {
       let calc = await quietly(() => call("open_app", { name: "Calculator" }));
       const id = Number(/janela (\d+)/.exec(calc.text)[1]);
