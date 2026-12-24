@@ -67,7 +67,7 @@ Se o acesso for negado ou pausado, pare e avise. A pessoa pode ter usado **Parar
 | --- | --- |
 | Livre | Todas as ferramentas. |
 | Assistente | Só olhar: `list_windows`, `list_displays` e `screenshot`. Oriente a pessoa pelo texto. |
-| Protegido | Uma captura ou ação simples por vez, na janela autorizada que está em foco. A pessoa aprova cada uma. Chame `screenshot` sem `window`, faça uma ação e peça outra captura para conferir. |
+| Protegido | Uma captura ou ação simples por vez, na janela autorizada que está em foco. A pessoa aprova cada uma. Chame `screenshot` sem `window`, faça uma ação com `x` e `y` (em `scroll`, informe também `amount`) e peça outra captura para conferir. |
 
 Áreas pretas podem ser máscaras escolhidas pela pessoa. Respeite-as. Com máscara, títulos e controles não são enviados. Trabalhe pela imagem.
 

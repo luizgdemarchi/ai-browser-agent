@@ -25,9 +25,11 @@ jobs:
       matrix:
         runner: [windows-2025, windows-11-arm, macos-15-intel, macos-arm64, ubuntu-24.04, ubuntu-24.04-arm]
 
-    runs-on: ${{ matrix.runner == 'macos-arm64' && (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || 'macos-latest') || matrix.runner }}
+    # GitHub often has no free Apple Silicon machine and cancels the job. Unsigned
+    # packages are built on Intel. Signed tags still use the native machine.
+    runs-on: ${{ matrix.runner == 'macos-arm64' && (startsWith(github.ref, 'refs/tags/') && 'macos-latest' || 'macos-15-intel') || matrix.runner }}
     env:
-      PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' && github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
+      PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' && !startsWith(github.ref, 'refs/tags/') }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -105,9 +107,14 @@ jobs:
           PATA_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
           CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
           CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_PASSWORD) || '' }}
-      - name: Verify Apple Silicon application architecture
+      - name: Verify Apple Silicon application, driver and signature
         if: matrix.runner == 'macos-arm64'
-        run: lipo desktop/dist/mac-arm64/pata-desktop.app/Contents/MacOS/pata-desktop -verify_arch arm64
+        run: |
+          app=desktop/dist/mac-arm64/pata-desktop.app
+          lipo "$app/Contents/MacOS/pata-desktop" -verify_arch arm64
+          lipo "$app/Contents/Resources/driver/$(cat "$app/Contents/Resources/driver/entry.txt")" -verify_arch arm64
+          # Apple Silicon refuses to start code without at least an ad hoc signature.
+          codesign --verify --deep --strict "$app"
       - name: Build disk image if only the application was produced
         if: runner.os == 'macOS' && !startsWith(github.ref, 'refs/tags/v')
         working-directory: desktop

@@ -41,7 +41,9 @@ function observer() {
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   return async (command = "read") => {
     child.stdin.write(command + "\n");
-    return JSON.parse((await lines.next()).value);
+    const { value } = await lines.next();
+    assert.ok(value, "O observador do Windows parou");
+    return JSON.parse(value);
   };
 }
 async function form(title, x, y) {
