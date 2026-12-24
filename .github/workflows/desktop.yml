@@ -111,12 +111,16 @@ jobs:
           PATA_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
           CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
           CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_PASSWORD) || '' }}
-      - name: Verify Apple Silicon application, driver and signature
+      - name: Verify Apple Silicon application and driver
         if: matrix.runner == 'macos-arm64'
         run: |
           app=desktop/dist/mac-arm64/pata-desktop.app
           lipo "$app/Contents/MacOS/pata-desktop" -verify_arch arm64
           lipo "$app/Contents/Resources/driver/$(cat "$app/Contents/Resources/driver/entry.txt")" -verify_arch arm64
+      - name: Verify Apple Silicon signature
+        if: matrix.runner == 'macos-arm64'
+        run: |
+          app=desktop/dist/mac-arm64/pata-desktop.app
           # Apple Silicon refuses to start code without at least an ad hoc signature.
           if ! result=$(codesign --verify --strict --verbose=2 "$app" 2>&1); then
             detail=$(printf '%s\n' "$result"; codesign -dvv "$app" 2>&1 | head -12)
@@ -177,7 +181,14 @@ jobs:
       - name: Operate real applications in the background and in the foreground
         if: runner.os == 'Windows'
         timeout-minutes: 10
+        id: native
         run: node test/e2e/native.cjs
+      - name: "Windows · ${{ steps.native.outputs.failed || 'Falha ao iniciar ou encerrar a sessão' }}"
+        if: failure() && steps.native.outcome == 'failure'
+        shell: pwsh
+        env:
+          FAILED_CHECKS: ${{ steps.native.outputs.failed }}
+        run: Add-Content $env:GITHUB_STEP_SUMMARY "Falhas do controle nativo · $env:FAILED_CHECKS"
       - name: Require successful native MCP discovery
         if: env.PATA_CROSS_MAC_ARM64 != 'true' && steps.mcp.outcome != 'success'
         run: node -e "process.exit(1)"

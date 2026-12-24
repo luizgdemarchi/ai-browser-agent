@@ -5,6 +5,8 @@ const release = process.env.PATA_RELEASE === "true";
 const config = require("./package.json").build;
 const platform = { win32: Platform.WINDOWS, darwin: Platform.MAC, linux: Platform.LINUX }[process.platform];
 if (!platform || !["x64","arm64"].includes(process.arch)) throw Error("Plataforma incompatível");
+// Sign the complete bundle before producing either the DMG or ZIP.
+if (!release && process.platform === "darwin" && arch === "arm64") config.mac.identity = "-";
 if (release) {
   if (process.platform !== "linux") config.forceCodeSigning = true;
   writeFileSync("updates-enabled", "release");

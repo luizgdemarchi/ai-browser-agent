@@ -10,13 +10,14 @@ const { createInterface } = require("node:readline");
 const { open, delay, assert } = require("./session.cjs");
 
 const report = [];
+const failedChecks = [];
 let failures = 0;
 async function check(name, run, { optional = false } = {}) {
   const started = Date.now();
   let line;
   try { line = "OK · " + name + " · " + ((await run()) ?? ""); }
   catch (error) {
-    if (!optional) failures++;
+    if (!optional) { failures++; failedChecks.push(name); }
     line = (optional ? "LIMITE · " : "FALHA · ") + name + " · " + String(error.message).replace(/\s+/g, " ").slice(0, 500);
   }
   line += " (" + ((Date.now() - started) / 1000).toFixed(1) + "s)";
@@ -172,10 +173,11 @@ async function main() {
       const id = Number(/janela (\d+)/.exec(folder.text)[1]);
       const title = async () => (await call("list_windows")).text.split("\n").find(line => line.startsWith("[" + id + "]"));
       const first = await title();
+      const caption = line => line?.split(" · ")[1];
       folder = await quietly(() => call("screenshot", { window: id, wait_ms: 1500 }));
       const item = /^(ListItem|TreeItem|DataItem).*"(This PC|Documents|Desktop|Downloads|Pictures|Music|Videos)/;
       folder = await quietly(() => call("click", { view: folder.view, element: control(folder, item), count: 2 }));
-      const last = await until(async () => { const now = await title(); return now !== first && now; });
+      const last = await until(async () => { const now = await title(); return caption(now) !== caption(first) && now; });
       assert.ok(last, "A pasta não mudou: " + folder.text.slice(0, 900));
       return first + " → " + last;
     });
@@ -275,5 +277,7 @@ main().catch(error => { failures++; report.push("FALHA · " + error.stack); cons
   for (let i = 0; i < report.length; i += 7)
     console.log("::" + (failures ? "error" : "notice") + " title=Controle nativo · " + process.arch + " · " + (i / 7 + 1) + "::" +
       report.slice(i, i + 7).join("\n").replaceAll("%", "%25").replaceAll("\r", "").replaceAll("\n", "%0A"));
+  if (process.env.GITHUB_OUTPUT && failedChecks.length)
+    require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, "failed=" + failedChecks.join(", ") + "\n");
   process.exit(failures ? 1 : 0);
 });

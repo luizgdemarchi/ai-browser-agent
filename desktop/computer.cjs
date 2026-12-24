@@ -115,8 +115,9 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
     let details = item.app + " · " + JSON.stringify(data.window_title ?? item.title);
     if (data.owned_windows?.length) details += "\nJanelas ligadas a esta:\n" +
       data.owned_windows.map(other => "[" + other.window_id + "] " + JSON.stringify(other.title)).join("\n");
+    const lastLine = tree.lastIndexOf("\n", TEXT_LIMIT);
     if (!native && tree) details += "\nControles:\n" + (tree.length <= TEXT_LIMIT ? tree :
-      tree.slice(0, tree.lastIndexOf("\n", TEXT_LIMIT)) + "\n(lista cortada. Use query para procurar um controle)");
+      tree.slice(0, lastLine > 0 ? lastLine : TEXT_LIMIT) + "\n(lista cortada. Use query para procurar um controle)");
     return { view, notes, details, image: { mimeType: image.mimeType, data: image.data } };
   }
   async function lookAtDisplay(number) {
@@ -190,7 +191,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
 
   async function act(name, args, { before, window }) {
     const view = views.get(args.view);
-    if (!view || (window && view.window?.id !== window.id))
+    if (!view || (window && (view.window?.id !== window.id || view.window.pid !== window.pid)))
       refuse("STALE_VIEW", "Este view não vale mais. Use o da captura mais recente ou capture de novo.");
     for (const [px, py] of [[args.x, args.y], [args.from_x, args.from_y], [args.to_x, args.to_y]])
       if (px !== undefined && (px >= view.width || py >= view.height))
@@ -222,11 +223,12 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
     if (window) return { notes: ["Ação enviada. Peça outra captura para conferir o resultado."] };
     await pause(settle);
     const { list, fresh, front } = await windows();
+    // Native handles can be recycled between dispatch and the follow-up image.
     const opened = fresh.length ? listing(fresh, front) : undefined;
     let next;
     try {
       next = view.display ? await lookAtDisplay(displays.list().find(item => item.id === view.display.id)?.number ?? view.display.number)
-        : await lookAtWindow(view.window.id);
+        : await lookAtWindow(view.window.id, { pid: view.window.pid });
     } catch (error) {
       if (!["WINDOW_NOT_FOUND", "WINDOW_MINIMIZED", "CAPTURE_FAILED"].includes(error.code)) throw error;
       const rest = listing(list, front);
@@ -284,7 +286,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       ...listing(listed.list, listed.front) };
     await pause(settle);
     const note = await giveBack(person, found);
-    const next = await lookAtWindow(found.id);
+    const next = await lookAtWindow(found.id, { pid: found.pid });
     next.notes.unshift(note);
     return next;
   }
@@ -316,7 +318,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       context.before({ name, background: false });
       outcome(await driver.call("bring_to_front", { pid: item.pid, window_id: item.id }));
       await pause(settle);
-      const next = await lookAtWindow(item.id);
+      const next = await lookAtWindow(item.id, { pid: item.pid });
       next.notes.unshift("Janela trazida para a frente.");
       return next;
     }

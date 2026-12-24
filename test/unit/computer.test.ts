@@ -288,3 +288,25 @@ it("in protected mode captures only the approved window, unscaled and without it
   expect(reply).toEqual({ notes: [expect.stringContaining("Peça outra captura")] });
   expect(inputs()).toHaveLength(1);
 });
+
+it("does not capture another process that inherited a window handle", async () => {
+  const { run, state, driver } = fixture();
+  await run("screenshot", { window: 1 });
+  await expect(run("click", { view: 1, element: 1 }, { window: { id: 1, pid: 99 } }))
+    .rejects.toMatchObject({ code: "STALE_VIEW" });
+  state.results.click = () => {
+    state.windows[0].pid = 99;
+    return { structuredContent: {} };
+  };
+  const reply = await run("click", { view: 1, element: 1 });
+  expect(reply.image).toBeUndefined();
+  expect(driver.call.mock.calls.filter(([name]) => name === "get_window_state")).toHaveLength(1);
+});
+
+it("bounds accessibility text even for a single long line", async () => {
+  const { run, state } = fixture();
+  state.state.tree_markdown = "x".repeat(50000);
+  const reply = await run("screenshot", { window: 1 });
+  expect(reply.details).toContain("Use query");
+  expect(reply.details.length).toBeLessThan(12200);
+});
