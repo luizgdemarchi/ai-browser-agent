@@ -1,7 +1,7 @@
 {
   "name": "pata-remoto",
   "displayName": "pata-desktop · SSH",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Use o pata-desktop pela conexão SSH restrita do computador pareado.",
   "mcpServers": {
     "pata-remoto-desktop": {"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/connect.cjs","desktop"]},

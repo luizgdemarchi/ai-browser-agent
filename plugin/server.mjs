@@ -40457,7 +40457,7 @@ var StdioServerTransport = class {
 var EXTENSION_ID = "cjnpnhbdjkkhlkncmmknhdgcgkocdfea";
 
 // src/shared/version.ts
-var VERSION = "0.4.1";
+var VERSION = "0.4.2";
 
 // src/server/bridge.ts
 import { randomUUID, timingSafeEqual } from "node:crypto";

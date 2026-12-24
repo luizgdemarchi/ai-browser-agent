@@ -103,6 +103,14 @@ jobs:
           cat > ../notes.md <<NOTES
           Se você usa a 0.4.0 ou anterior, feche o aplicativo em **Sair** e instale este pacote uma vez. A partir da 0.4.1, **Verificar atualizações** baixa a próxima versão pela bandeja e confere tamanho e SHA-256. No Windows, confirme o instalador. No macOS, arraste o aplicativo do disco aberto para Aplicativos. No Linux, mantenha o AppImage em uma pasta gravável.
 
+          ### Novidades da 0.4.2
+
+          - No modo **Livre**, o agente pode operar um aplicativo em segundo plano enquanto você usa outro. A janela pode ficar atrás de outras, mas não minimizada. Atualize também o plugin para receber as novas instruções.
+          - Com a pausa automática ligada, usar o mouse ou o teclado não interrompe mais ações em segundo plano. Para parar, use Esc duplo, o atalho global ou **Parar tudo**.
+          - O indicador de ações não aparece mais em ações em segundo plano. Antes, ele podia marcar o lugar errado.
+
+          Alguns aplicativos exigem foco e podem recusar essas ações. [Como trabalhar em segundo plano](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pata.md#trabalhar-em-segundo-plano)
+
           ### Modos de acesso
 
           - **Livre** é o modo inicial. No Windows, o desktop local pareado fica ativo até uma pausa e volta a ser autorizado ao abrir o aplicativo. No macOS e Linux, autorize por dez minutos na bandeja.
