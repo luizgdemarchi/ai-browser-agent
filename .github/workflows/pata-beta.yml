@@ -103,8 +103,8 @@ jobs:
                 'Na bandeja, selecione **Verificar atualizações** para consultar versões do pata-desktop compatíveis com seu computador. A instalação continua manual.',
                 '**Atualize o aplicativo e o plugin do Texugueiro.** A conexão fica bloqueada até o primeiro pareamento. [Instruções de instalação e revogação](https://github.com/luizgdemarchi/pata-desktop/blob/'+context.sha+'/docs/pareamento.md).',
                 'Cada conexão requer uma prova de posse da chave pareada. Processos na mesma conta do Windows ainda podem executar o plugin ou ter acesso à chave. Use uma conta de confiança.',
-                'Feche a versão anterior em Sair antes de instalar. Escolha x64 para Intel/AMD ou arm64 para Windows ARM. Abra o pata-desktop e use o plugin local do Texugueiro. Dispensa extensão de navegador.',
-                'Parar tudo, Ctrl+Shift+F12 (se disponível), bloqueio e suspensão interrompem o acesso. Para retomar, clique em Tela, mouse e teclado ou saia e abra o pata-desktop de novo. O SSH e os perfis do navegador continuam bloqueados por padrão.',
+                'Feche a versão anterior em Sair antes de instalar. Escolha x64 para Intel/AMD ou arm64 para Windows ARM. Abra o pata-desktop e use o plugin local ou o comando de **Conectar um cliente**.',
+                'Parar tudo, Ctrl+Shift+F12 (se disponível), bloqueio e suspensão interrompem o acesso. Para retomar, clique em Tela, mouse e teclado ou saia e abra o pata-desktop de novo. O SSH continua bloqueado por padrão.',
                 'Versão experimental sem assinatura e sem atualizações automáticas. Se o sistema exigir assinatura, aguarde uma versão assinada.'
               ].join('\\n\\n')})
             for (const [runner,arch] of [['windows-2025','x64'],['windows-11-arm','arm64']]) {

@@ -1,0 +1,39 @@
+{
+  "name": "pata",
+  "version": "0.5.0",
+  "description": "Permite que agentes de IA vejam e controlem os aplicativos do computador pelas APIs nativas do sistema, em primeiro ou segundo plano.",
+  "author": {
+    "name": "Luiz Gabriel De Marchi Nascimento",
+    "url": "https://github.com/luizgdemarchi"
+  },
+  "homepage": "https://github.com/luizgdemarchi/pata-desktop",
+  "repository": "https://github.com/luizgdemarchi/pata-desktop",
+  "license": "MIT",
+  "keywords": [
+    "pata",
+    "desktop",
+    "computer-use",
+    "accessibility",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-mcp.json",
+  "interface": {
+    "displayName": "pata-desktop",
+    "shortDescription": "Controle nativo do computador",
+    "longDescription": "O Codex captura janelas e monitores, clica, digita e confere o resultado em qualquer aplicativo, inclusive navegadores. O aplicativo pata-desktop precisa estar aberto e pareado.",
+    "developerName": "Luiz Gabriel De Marchi Nascimento",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions",
+      "MCP"
+    ],
+    "websiteURL": "https://github.com/luizgdemarchi/pata-desktop",
+    "defaultPrompt": [
+      "Abra a Calculadora, faça 6 × 7 e confira o resultado.",
+      "Abra example.com no navegador e me diga o que aparece.",
+      "Liste as janelas abertas."
+    ],
+    "brandColor": "#1E2225"
+  }
+}

@@ -10,205 +10,243 @@ import { isObservation, permitted, channelAllowed, modeOf } from "../../desktop/
 import { createControls } from "../../desktop/tray-controls.cjs";
 // @ts-expect-error Plain Electron module.
 import { readPreferences, savePreferences } from "../../desktop/tray-preferences.cjs";
+// @ts-expect-error Plain Electron module.
+import { tools } from "../../desktop/tools.cjs";
+// @ts-expect-error Plain Electron module.
+import { broker } from "../../desktop/broker.cjs";
 
+const names: string[] = tools.map((tool: { name: string }) => tool.name);
 const call = (id: number | string, name: string, args: unknown = {}) =>
   ({ jsonrpc: "2.0", method: "tools/call", id, params: { name, arguments: args } });
 const frame = (msg: unknown) => JSON.stringify(msg) + "\n";
-const response = (id: number | string, text = "private") => ({jsonrpc:"2.0", id, result:{text}});
-const capture = call(1, "computer", { action: "screenshot" });
-const action = call(2, "computer", { view: 42, actions: [{ click:"Increment" }] });
-const hidden = call(3, "type_text", {text:"secret argument"});
+const capture = call(1, "screenshot");
+const action = call(2, "click", { view: 1, x: 4, y: 5 });
+const hidden = call(3, "type_text", { view: 1, text: "secret argument" });
 
-it("allows only exact passive shapes in assistant mode", () => {
-  for (const msg of [capture, call(1, "computer"), call(1, "screenshot"), call(1, "get_cursor_position")]) {
-    expect(isObservation(msg)).toBe(true);
-    expect(permitted("assistant", msg, true)).toBe(true);
+it("limits each mode to its own tools and channels", () => {
+  expect(names.filter(isObservation)).toEqual(["list_windows", "list_displays", "screenshot"]);
+  expect(names.filter(name => permitted("free", name))).toEqual(names);
+  expect(names.filter(name => permitted("assistant", name))).toEqual(["list_windows", "list_displays", "screenshot"]);
+  expect(names.filter(name => permitted("protected", name))).toEqual(["screenshot", "click", "type_text", "press_keys", "scroll"]);
+  for (const mode of [null, undefined, "typo", "constructor", "__proto__"]) {
+    expect(names.some(name => permitted(mode, name))).toBe(false);
+    expect(channelAllowed(mode, "local/desktop")).toBe(false);
   }
-  for (const msg of [
-    action, hidden, call(1, "computer", null), call(1, "computer", []),
-    call(1, "computer", { action:"screenshot", actions:[{click:"OK"}] }),
-    call(1, "computer", { action:"screenshot", text:"hidden" }),
-    call(1, "computer", { stop:true }), call(1, "screenshot", { path:"/file" }),
-    call(1, "get_cursor_position", { x:42 }), call(1, "apps", {launch:"X"}),
-    call(1, "browser"), call(1, "recording"), call(1, "get_window_state"), call(1, "list_windows"),
-  ]) expect(permitted("assistant", msg, true)).toBe(false);
-  expect(permitted("protected", action, true)).toBe(true);
-  expect(permitted("protected", call(1, "computer", {view:1, actions:[{key:"A"},{key:"B"}]}), true)).toBe(false);
-  expect(permitted("protected", call(1, "computer", {view:1, actions:[{key:"A", type:"B"}]}), true)).toBe(false);
-  for (const mode of ["assistant","protected"]) {
-    expect(permitted(mode, capture, false)).toBe(false);
-    for (const key of ["local/chrome", "remote/desktop", "remote/chrome"]) expect(channelAllowed(mode, key)).toBe(false);
+  for (const mode of ["assistant", "protected"]) {
+    expect(channelAllowed(mode, "local/desktop")).toBe(true);
+    expect(channelAllowed(mode, "remote/desktop")).toBe(false);
   }
   expect(modeOf({})).toBe("free");
-  expect(modeOf({mode:()=> "typo"})).toBeNull();
-  expect(modeOf({mode:()=> {throw Error();}})).toBeNull();
+  expect(modeOf({ mode: () => "typo" })).toBeNull();
+  expect(modeOf({ mode: () => { throw Error(); } })).toBeNull();
 });
 
-// Replace only the OS endpoints. Pairing, async streams, JSON-RPC routing and the
-// actual broker run unchanged, also on CI hosts where listening is unavailable.
-// @ts-expect-error Plain Electron module.
-import { broker } from "../../desktop/broker.cjs";
+// Replace only the OS endpoints and the native process. Pairing, framing,
+// JSON-RPC routing and the actual broker run unchanged.
 const listeners = new Map<string, (socket: Duplex) => void>();
 const createServer = (accept: (socket: Duplex) => void) => ({
   once() { return this; },
   listen(path: string, done: () => void) { listeners.set(path, accept); done(); },
   close() {},
 });
-let driver: {stdin: PassThrough, stdout: PassThrough, kill: ReturnType<typeof vi.fn>};
-const spawn = () => {
-  driver = Object.assign(new PassThrough(), {
-    stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn(),
-  });
-  return driver;
-};
 const cleanups: Array<() => void> = [];
 afterEach(() => { for (const clean of cleanups.splice(0)) clean(); listeners.clear(); });
 
+type Context = { before: (action: object) => void, window?: object };
 async function fixture(hooks?: object, root = mkdtempSync(join(tmpdir(), "pata-guard-"))) {
   const pair = generateKeyPairSync("ed25519");
-  const pub = pair.publicKey.export({type:"spki",format:"der"}).toString("base64");
-  for (const source of ["local","remote"]) writeFileSync(join(root, "trusted-" + source + ".pub"), pub);
+  const pub = pair.publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  for (const source of ["local", "remote"]) writeFileSync(join(root, "trusted-" + source + ".pub"), pub);
   let time = 1000;
-  const control = broker({ root, commands:{desktop:["driver"], chrome:["chrome"]}, hooks, now:()=>time }, {spawn,createServer});
-  cleanups.push(() => { control.close(); rmSync(root, {recursive:true,force:true}); });
+  // The input is recorded only after the last permission check, like the real module.
+  const sent: string[] = [];
+  const run = vi.fn(async (name: string, _args: object, { before }: Context): Promise<object> => {
+    if (!isObservation(name)) before({ name, background: true });
+    sent.push(name);
+    return { notes: ["ok " + name], details: "private" };
+  });
+  const close = vi.fn();
+  const control = broker({ root, connect: () => ({ run, close }), hooks, now: () => time }, { createServer });
+  cleanups.push(() => { control.close(); rmSync(root, { recursive: true, force: true }); });
   const { local, remote } = await control.start();
-  const received: string[] = [];
+  const lines: string[] = [];
   const socket = Object.assign(new Duplex({
     read() {},
-    write(chunk, _encoding, done) { received.push(String(chunk)); done(); },
+    write(chunk, _encoding, done) { lines.push(String(chunk)); done(); },
   }), { setTimeout() {} });
   listeners.get(local.desktop)!(socket);
-  const challenge = received.shift()!.trim();
-  socket.push(pub+" "+sign(null, Buffer.from(challenge), pair.privateKey).toString("base64")+"\n");
-  await vi.waitFor(() => expect(received.shift()).toBe("OK\n"));
+  const challenge = lines.shift()!.trim();
+  socket.push(pub + " " + sign(null, Buffer.from(challenge), pair.privateKey).toString("base64") + "\n");
+  await vi.waitFor(() => expect(lines.shift()).toBe("OK\n"));
   control.allow("local/desktop");
-  const sent: string[] = [];
-  driver.stdin.on("data", chunk => sent.push(String(chunk)));
   const send = (...msgs: unknown[]) => socket.push(msgs.map(frame).join(""));
-  return { control, send, sent, received, local, remote, expire:()=>{time+=600001;} };
+  const received = () => lines.map(line => JSON.parse(line));
+  const wait = (count: number) => vi.waitFor(() => { expect(lines.length).toBeGreaterThanOrEqual(count); return received(); });
+  return { control, send, sent, run, close, socket, received, wait, remote, expire: () => { time += 600001; } };
 }
 const tick = () => new Promise<void>(resolve => setImmediate(resolve));
-it("enforces the tray's Assistant mode, masks driver replies and revokes the session on local stop", async () => {
+
+it("answers MCP itself and never exposes a tool outside its own list", async () => {
+  const { send, wait, run } = await fixture();
+  send({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18" } },
+    { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: "a", method: "tools/list" },
+    { jsonrpc: "2.0", id: 5, method: "resources/list" }, call(6, "get_window_state", { pid: 1 }), call(7, "computer"),
+    call(8, "click", { view: 1, x: 1, y: 1, pid: 3 }), { jsonrpc: "2.0", id: 9, method: "ping" });
+  const replies = await wait(7);
+  expect(replies[0]).toMatchObject({ id: 0, result: { protocolVersion: "2025-06-18", capabilities: { tools: {} },
+    serverInfo: { name: "pata-desktop" }, instructions: expect.stringContaining("FOREGROUND_REQUIRED") } });
+  expect(replies[1].result.tools.map((tool: { name: string }) => tool.name)).toEqual(names);
+  expect(replies[2]).toMatchObject({ id: 5, error: { code: -32601 } });
+  expect(replies.slice(3, 6).map(reply => reply.error.code)).toEqual([-32602, -32602, -32602]);
+  expect(replies[6]).toEqual({ jsonrpc: "2.0", id: 9, result: {} });
+  expect(run).not.toHaveBeenCalled();
+});
+
+it("runs one action at a time, answers pings meanwhile and honours cancellation", async () => {
+  const { send, wait, run, received } = await fixture();
+  let finish!: () => void;
+  run.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ notes: ["first"] }); }));
+  send(capture, action, hidden, { jsonrpc: "2.0", id: 9, method: "ping" },
+    { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 2 } });
+  expect((await wait(1))[0].id).toBe(9);
+  await tick();
+  expect(run).toHaveBeenCalledOnce();
+  finish();
+  await wait(3);
+  expect(received().map(reply => reply.id)).toEqual([9, 1, 3]);
+  expect(received()[1].result).toEqual({ content: [{ type: "text", text: "first" }] });
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
+it("turns known failures into visible codes and hides the details of unknown ones", async () => {
+  const { send, wait, run } = await fixture();
+  run.mockRejectedValueOnce(Object.assign(Error("Capture de novo."), { code: "STALE_VIEW", details: "app" }))
+    .mockRejectedValueOnce(Object.assign(Error("/home/pessoa/segredo"), { code: "ENOENT", syscall: "open" }))
+    .mockRejectedValueOnce(TypeError("segredo"));
+  send(capture, action, hidden);
+  const [stale, system, bug] = await wait(3);
+  expect(stale.result).toEqual({ isError: true, content: [{ type: "text", text: "[STALE_VIEW] Capture de novo.\napp" }] });
+  for (const reply of [system, bug]) {
+    expect(reply.result.content[0].text).toMatch(/^\[ACTION_FAILED\]/);
+    expect(JSON.stringify(reply)).not.toContain("segredo");
+  }
+});
+
+it("enforces the tray's Assistant mode, masks replies and revokes the session on local stop", async () => {
   const root = mkdtempSync(join(tmpdir(), "pata-assistant-"));
   savePreferences(root, { ...readPreferences(root), mode: "assistant", masks: ["top"] });
   const nativeImage = {
-    createFromBuffer: () => ({ isEmpty: () => false, getSize: () => ({ width: 1, height: 2 }),
-      toBitmap: () => Buffer.alloc(8, 123) }),
+    createFromBuffer: () => ({ isEmpty: () => false, getSize: () => ({ width: 1, height: 2 }), toBitmap: () => Buffer.alloc(8, 123) }),
     createFromBitmap: (pixels: Buffer) => ({ isEmpty: () => false, toPNG: () => pixels }),
   };
   const dialog = { showMessageBox: vi.fn() };
   const tray = createControls({ root, resources: root, electron: { nativeImage, dialog }, changed: vi.fn() });
-  const { control, send, sent, received } = await fixture(tray.hooks, root);
+  const { control, send, sent, run, wait, close } = await fixture(tray.hooks, root);
   tray.init(control, true);
   cleanups.push(() => tray.close());
+  run.mockResolvedValueOnce({ notes: ["view 1"], view: 1, details: "private", image: { mimeType: "image/jpeg", data: "YQ==" } });
   send(action, capture);
-  await vi.waitFor(() => expect(sent).toEqual([frame(capture)]));
-  driver.stdout.write(frame({ jsonrpc: "2.0", id: 1, result: {
-    content: [{ type: "image", mimeType: "image/jpeg", data: "YQ==" }, { type: "text", text: "private" }],
-    structuredContent: { view: 42, secret: "private" },
-  } }));
-  await vi.waitFor(() => expect(received).toHaveLength(2));
-  expect(JSON.parse(received[0])).toMatchObject({ id: 2, error: { code: -32001 } });
-  const result = JSON.parse(received[1]).result;
-  expect([...Buffer.from(result.content[0].data, "base64")]).toEqual([0, 0, 0, 255, 123, 123, 123, 123]);
-  expect(result.structuredContent).toEqual({ view: 42 });
-  expect(received.join("")).not.toContain("private");
+  const [denied, allowed] = await wait(2);
+  expect(denied).toMatchObject({ id: 2, error: { code: -32001, message: expect.stringContaining("Assistente") } });
+  expect([...Buffer.from(allowed.result.content[1].data, "base64")]).toEqual([0, 0, 0, 255, 123, 123, 123, 123]);
+  expect(JSON.stringify(allowed)).not.toContain("private");
+  expect(sent).toEqual([]);
   const menu = tray.items().find((item: { label: string }) => item.label === "Comandos locais");
   await menu.submenu.find((item: { label: string }) => item.label === "Parar tudo").click();
   expect(control.allowed("local/desktop")).toBe(false);
-  expect(driver.kill).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledOnce();
 });
 
-it("blocks alternative channels, correlates typed IDs and never mixes a denial into a split response", async () => {
-  const activity = vi.fn();
-  const filter = vi.fn(async (_res, msg, key) => response(msg.id, key + "/" + msg.params.name));
-  const {control, send, sent, received, local, remote} = await fixture({mode:()=>"assistant", activity, filter});
-  for (const [key, path] of [["local/chrome",local.chrome], ["remote/desktop",remote.desktop], ["remote/chrome",remote.chrome]]) {
-    control.allow(key);
-    expect(control.allowed(key)).toBe(false);
-    const blocked = new PassThrough();
-    listeners.get(path)!(blocked);
-    expect(blocked.destroyed).toBe(true);
-  }
-  const second = call("1", "get_cursor_position");
-  send(capture, second);
-  await vi.waitFor(() => expect(sent).toEqual([frame(capture),frame(second)]));
-  driver.stdout.write(frame(response("1")).slice(0,18));
-  send(hidden);
-  await vi.waitFor(() => expect(received).toHaveLength(1));
-  driver.stdout.write(frame(response("1")).slice(18) + frame(response(1)));
-  await vi.waitFor(() => expect(received).toHaveLength(3));
-  expect(received.map(line=>JSON.parse(line))).toEqual([
-    expect.objectContaining({id:3, error:expect.anything()}),
-    response("1","local/desktop/get_cursor_position"), response(1,"local/desktop/computer"),
-  ]);
+it("keeps remote clients out of restricted modes and typed text out of the history", async () => {
+  const activity = vi.fn(), filter = vi.fn((reply: object) => reply);
+  const { control, send, sent, wait, remote } = await fixture({ mode: () => "assistant", activity, filter });
+  control.allow("remote/desktop");
+  expect(control.allowed("remote/desktop")).toBe(false);
+  const blocked = new PassThrough();
+  listeners.get(remote.desktop)!(blocked);
+  expect(blocked.destroyed).toBe(true);
+  send(capture, hidden, call("1", "list_windows"));
+  const replies = await wait(3);
+  expect(replies.map(reply => [reply.id, reply.error?.code])).toEqual(expect.arrayContaining([[3, -32001], [1, undefined], ["1", undefined]]));
+  expect(sent).toEqual(["screenshot", "list_windows"]);
   expect(filter).toHaveBeenCalledTimes(2);
-  expect(activity).toHaveBeenCalledTimes(2);
+  expect(activity).not.toHaveBeenCalled();
   expect(JSON.stringify(control.history())).not.toContain("secret argument");
 });
-it("requires explicit authorization for every protected call, including captures, and fails closed on filter errors", async () => {
-  const activity = vi.fn();
-  const authorize = vi.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(Error()).mockResolvedValueOnce(true);
-  const {send, sent, received} = await fixture({mode:()=>"protected", authorize, activity, filter:()=>{throw Error();}});
-  send(capture, hidden, action);
-  await vi.waitFor(() => expect(sent).toEqual([frame(action)]));
-  driver.stdout.write(frame(response(2)));
-  await vi.waitFor(() => expect(received).toHaveLength(3));
-  expect(received.every(line=>JSON.parse(line).error.code === -32001)).toBe(true);
+
+it("requires explicit authorization for every protected call and fails closed on filter errors", async () => {
+  const activity = vi.fn(), window = { id: 7, pid: 70 };
+  const authorize = vi.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(Error()).mockResolvedValueOnce(window);
+  const { send, run, wait } = await fixture({ mode: () => "protected", authorize, activity, filter: () => { throw Error(); } });
+  send(capture, hidden, action, call(4, "open_app", { name: "a" }));
+  const replies = await wait(4);
+  expect(replies.every(reply => reply.error.code === -32001)).toBe(true);
   expect(authorize).toHaveBeenCalledTimes(3);
-  expect(activity).toHaveBeenCalledExactlyOnceWith(action,"local/desktop");
+  expect(run).toHaveBeenCalledExactlyOnceWith("click", action.params.arguments, expect.objectContaining({ window }));
+  expect(activity).toHaveBeenCalledExactlyOnceWith({ name: "click", background: true }, "local/desktop");
 });
+
 it.each(["pause", "forget", "expire", "mode"])("does not send an approved action after %s while waiting", async reason => {
-  let mode = "protected", approve!: (ok: boolean) => void;
-  const authorize = vi.fn(()=>new Promise<boolean>(resolve=>{approve=resolve;}));
+  let mode = "protected", approve!: (window: object) => void;
+  const authorize = vi.fn(() => new Promise<object>(resolve => { approve = resolve; }));
   const activity = vi.fn();
-  const {control, send, sent, expire} = await fixture({mode:()=>mode, authorize, activity, filter: (r: unknown)=>r});
+  const { control, send, sent, expire } = await fixture({ mode: () => mode, authorize, activity, filter: (r: unknown) => r });
   send(action);
   await vi.waitFor(() => expect(authorize).toHaveBeenCalled());
   if (reason === "pause") { control.stop(); control.allow("local/desktop"); }
   if (reason === "forget") control.forget("local");
   if (reason === "expire") expire();
   if (reason === "mode") mode = "free";
-  approve(true);
+  approve({ id: 7, pid: 70 });
   await tick();
   expect(sent).toEqual([]);
   expect(activity).not.toHaveBeenCalled();
 });
+
+it("cancels an input that was still being prepared when access ended", async () => {
+  const { control, send, sent, run, received } = await fixture();
+  let ready!: () => void;
+  run.mockImplementationOnce(async (name, _args, { before }) => {
+    await new Promise<void>(resolve => { ready = resolve; });
+    before({ name, background: true });
+    sent.push(name);
+    return { notes: [] };
+  });
+  send(action);
+  await vi.waitFor(() => expect(run).toHaveBeenCalled());
+  control.stop();
+  control.allow("local/desktop");
+  ready();
+  await tick();
+  expect(sent).toEqual([]);
+  expect(received()).toEqual([]);
+});
+
 it("drops a response if paused during filtering, even after a new grant", async () => {
   let finish!: (r: unknown) => void;
-  const filter = vi.fn(()=>new Promise(resolve=>{finish=resolve;}));
-  const {control, send, sent, received} = await fixture({mode:()=>"assistant", filter});
+  const filter = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+  const { control, send, received } = await fixture({ mode: () => "assistant", filter });
   send(capture);
-  await vi.waitFor(() => expect(sent).toHaveLength(1));
-  driver.stdout.write(frame(response(1)));
   await vi.waitFor(() => expect(filter).toHaveBeenCalled());
   control.stop();
   control.allow("local/desktop");
-  finish(response(1));
+  finish({ notes: ["ok"] });
   await tick();
-  expect(received).toEqual([]);
+  expect(received()).toEqual([]);
 });
 
+it("never returns a reply without its filter in restricted modes", async () => {
+  const { send, wait } = await fixture({ mode: () => "assistant" });
+  send(capture);
+  expect((await wait(1))[0]).toMatchObject({ id: 1, error: { code: -32001 } });
+});
 
-it("preserves discovery and arbitrary tools with no hooks", async () => {
-  const {send, sent, received} = await fixture();
-  const list = {jsonrpc:"2.0",id:0,method:"tools/list"};
-  const tool = call(1,"some_new_tool");
-  send(list, tool);
-  await vi.waitFor(() => expect(sent).toEqual([frame(list),frame(tool)]));
-  driver.stdout.write(frame(response(0))+frame(response(1)));
-  await vi.waitFor(() => expect(received).toEqual([frame(response(0)),frame(response(1))]));
-});
-it("denies protected requests when the required hook is missing", async () => {
-  const {send, sent, received} = await fixture({mode:()=>"protected"});
-  send(capture, hidden);
-  await vi.waitFor(() => expect(received).toHaveLength(2));
-  expect(sent).toEqual([]);
-  expect(received.every(line=>JSON.parse(line).error.code === -32001)).toBe(true);
-});
-it("closes on concurrent request ID reuse before a tool can impersonate discovery", async () => {
-  const {send, sent} = await fixture({mode:()=>"assistant",filter:(r: unknown)=>r});
-  send(capture, {jsonrpc:"2.0",id:1,method:"ping"});
-  await vi.waitFor(() => expect(driver.kill).toHaveBeenCalled());
-  expect(sent).toEqual([frame(capture)]);
+it("closes on concurrent request ID reuse and on malformed messages", async () => {
+  const first = await fixture();
+  first.run.mockImplementation(() => new Promise(() => {}));
+  first.send(capture, action, call(2, "list_windows"));
+  await vi.waitFor(() => expect(first.close).toHaveBeenCalled());
+  const second = await fixture();
+  second.send({ id: 1, method: "tools/list" });
+  await vi.waitFor(() => expect(second.close).toHaveBeenCalled());
 });

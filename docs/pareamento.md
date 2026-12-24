@@ -1,39 +1,66 @@
 # Instalar e parear o pata-desktop
 
-Antes de instalar, use **Parar tudo** e **Sair** na versão anterior. Remova integrações diretas que controlem o desktop fora da bandeja. Baixe o instalador nas [versões publicadas](https://github.com/luizgdemarchi/pata-desktop/releases). Antes de abrir uma versão comunitária, [verifique a assinatura de origem](pata.md#distribuição). Se o Windows exigir uma assinatura, aguarde a versão assinada.
+## Instalar o aplicativo
 
-Para usar os controles deste guia, confira **Versão 0.4.0** na bandeja. Escolha o pacote para seu sistema e processador na página da versão. Use x64 para Intel/AMD e arm64 para Windows ARM, Apple Silicon ou Linux ARM de 64 bits.
+Se já usa o pata-desktop, escolha **Parar tudo** e **Sair** antes de instalar. Baixe o pacote nas [versões publicadas](https://github.com/luizgdemarchi/pata-desktop/releases) e [verifique a assinatura de origem](pata.md#distribuição). Use x64 para Intel ou AMD e arm64 para Windows ARM, Apple Silicon ou Linux ARM de 64 bits. Se o Windows exigir uma assinatura, aguarde a versão assinada.
 
-| Sistema | Instalação e sessão |
+| Sistema | Instalação |
 | --- | --- |
-| Windows | Execute o instalador `.exe` na conta que usará o Texugueiro. Janelas elevadas e telas de consentimento do Windows podem impedir o controle. |
-| macOS | Abra o `.dmg`, copie o aplicativo para Aplicativos e abra-o na sessão gráfica. Confira Gravação da Tela e Acessibilidade em Privacidade e Segurança. |
-| Linux | Dê permissão de execução ao `.AppImage` e abra-o na sessão gráfica do seu usuário. Prefira X11. No Wayland, captura, entrada e atalhos dependem do compositor. |
+| Windows | Execute o `.exe` na mesma conta que usa o agente. |
+| macOS | Abra o `.dmg`, copie o aplicativo para Aplicativos e abra-o. Autorize Gravação da Tela e Acessibilidade em Privacidade e Segurança. |
+| Linux | Dê permissão de execução ao `.AppImage` e abra-o na sua sessão gráfica. Prefira X11. No Wayland, captura, entrada e atalhos dependem do compositor. |
+
+O instalador traz tudo o que o controle do computador usa. Você não precisa de Python nem de extensão do navegador.
+
+## Conectar o agente
+
+Abra o pata-desktop antes de continuar.
+
+**Texugueiro.** Em **Extensões → Instalar do GitHub**, cole o endereço abaixo, clique em **Buscar pacotes** e instale **pata**. O plugin requer Node.js 24.
+
+```text
+https://github.com/luizgdemarchi/pata-desktop/tree/main/integrations/texugueiro
+```
+
+**Claude Code e Codex, com o comando da bandeja.** Escolha **Conectar um cliente**, copie o comando do seu agente e execute-o no terminal. No Windows e no macOS, ele usa o próprio aplicativo instalado e dispensa o Node.js.
+
+**Claude Code e Codex, com o plugin.** O plugin acrescenta as instruções de uso para o agente. Requer Node.js no PATH. Não use junto com o comando da bandeja, para não duplicar as ferramentas.
+
+```text
+/plugin marketplace add luizgdemarchi/pata-desktop
+/plugin install pata@pata-desktop
+```
+
+```sh
+codex plugin marketplace add luizgdemarchi/pata-desktop
+codex plugin add pata@pata-desktop
+```
+
+**Outro cliente MCP.** Em **Conectar um cliente → outro cliente MCP**, copie o bloco JSON para a configuração de servidores do seu cliente.
 
 ## Parear uma vez
 
-1. Abra o pata-desktop. No Texugueiro local, substitua o plugin anterior. Em **Extensões → Instalar do GitHub**, cole o endereço abaixo, clique em **Buscar pacotes** e instale **pata**. Requer Node.js 24 e a mesma conta do sistema que executa a bandeja.
+1. Abra uma conversa nova no agente. A primeira conexão é recusada para que você confira a identidade dele.
+2. Abra o arquivo do código. No Windows, pressione **Win+R** e digite `%USERPROFILE%\.pata\clients\local-codigo.txt`. No macOS e no Linux, abra `~/.pata/clients/local-codigo.txt`. A segunda linha mostra o caminho do cliente.
+3. Na bandeja, escolha **Parear cliente local**. Compare os 16 caracteres e confirme em até dois minutos. Cancele se você não iniciou a conexão, se o caminho for estranho ou se o código não coincidir.
+4. Abra outra conversa e peça um teste na Calculadora. Se a bandeja não mostrar **Tela, mouse e teclado · até pausar**, marque **Tela, mouse e teclado** e confirme os dez minutos.
 
-   ```text
-   https://github.com/luizgdemarchi/pata-desktop/tree/main/integrations/texugueiro
-   ```
+Para usar mais de um agente, conecte o segundo e escolha **Parear outro cliente local**. São aceitos até oito. **Revogar acesso local** pausa tudo e remove todos os clientes locais. A próxima conexão exige novo pareamento.
 
-2. Abra uma nova conversa. A primeira tentativa de conexão é recusada para que você possa conferir a identidade do plugin.
-3. No Windows, pressione **Win+R**, abra `%USERPROFILE%\.pata\clients\local-codigo.txt` e confira o caminho do plugin. No macOS e Linux, abra `~/.pata/clients/local-codigo.txt`. Na bandeja, escolha **Parear cliente local**. Compare os 16 caracteres do código e confirme em até dois minutos. Se você não iniciou a conexão, o caminho for estranho ou o código não coincidir, cancele. Se expirar, abra outra conversa.
-4. Abra uma nova conversa e teste na Calculadora. No modo Livre do pacote comunitário Windows, **Tela, mouse e teclado · até pausar** indica acesso contínuo. Nos demais pacotes, marque **Tela, mouse e teclado** e confirme os dez minutos. O teste dispensa a extensão do navegador.
+O acesso por SSH tem [preparação](pata.md#usar-a-partir-de-outra-máquina), pareamento e autorização próprios. Confira `remote-codigo.txt` no computador de destino.
 
-**Parar tudo** interrompe as conexões. Para retomar, habilite o canal na bandeja. No Assistente, o item se chama **Observar tela local · 10 minutos**. Sair e reabrir só restaura automaticamente o canal quando ele indica **até pausar**. **Revogar acesso local** pausa os canais e remove a confiança salva. A próxima conexão local exige novo pareamento. Faça isso antes de reinstalar o plugin em outro caminho.
+## Pausar e retomar
 
-O SSH exige o [comando restrito](pata.md#usar-a-partir-de-outra-máquina) com o novo relay, pareamento separado pelo item **Parear cliente SSH** e autorização temporária. Confira `remote-codigo.txt` no computador de destino. Nunca reutilize versões antigas do relay.
+**Parar tudo** interrompe as conexões. Para retomar, marque o canal de novo na bandeja. Sair e abrir o aplicativo só libera o acesso sozinho quando o canal indica **até pausar**.
 
-## Retomar sem reconectar o MCP
+A conversa do agente continua ativa durante a pausa. O próximo pedido depois da liberação abre uma sessão nova e autenticada. Peça para ele conferir a tela antes de repetir uma ação interrompida, porque ela pode ter sido executada.
 
-Atualize o [plugin local](../integrations/texugueiro) pela branch `main` e reinicie o cliente MCP uma vez. Se configurou o Claude Code manualmente, substitua o [relay.cjs](../integrations/texugueiro/relay.cjs) no mesmo caminho indicado na segunda linha de `local-codigo.txt`. Mudar o caminho muda a identidade do plugin e exige novo pareamento. O relay atualizado também funciona com o aplicativo 0.3.0.
+Depois de atualizar o aplicativo, abra uma conversa nova no agente. Se o instalador avisar que o pata-desktop está em uso, feche o agente e tente de novo.
 
-Depois da primeira conexão, o plugin mantém a conversa ativa quando o driver cai ou a bandeja pausa. Após bloquear, suspender ou usar **Parar tudo**, marque o canal de desktop correspondente ao modo para voltar a autorizar o acesso. Se você saiu do aplicativo, abra-o novamente. O próximo pedido inicia uma nova sessão autenticada. Confira a tela antes de repetir uma ação interrompida, pois ela pode ter sido executada. A revogação continua exigindo pareamento. Esse comportamento vale para o desktop local, sem alterar SSH e Chrome.
+## Limites do pareamento
 
-## Limites
+A bandeja verifica uma assinatura Ed25519 a cada conexão, vinculada ao canal e a um desafio aleatório. Só as chaves públicas aprovadas ficam na lista de confiança. Não envie arquivos da pasta `.pata` pelo chat. Os arquivos PEM de `clients` são chaves privadas.
 
-A bandeja verifica uma assinatura Ed25519 por conexão, vinculada ao canal e a um desafio aleatório. Somente a chave pública aprovada fica na lista de confiança. Não envie arquivos da pasta `.pata` pelo chat. Em especial, os arquivos PEM de `clients` são chaves privadas.
+O pareamento identifica uma instalação do cliente, sem distinguir conversas ou programas que executam essa mesma instalação. Mudar o caminho do plugin muda a identidade. Atualizar a versão dentro da mesma pasta de plugins não muda.
 
-O pareamento identifica uma instalação do plugin, sem distinguir conversas ou programas que executam esse mesmo plugin. Um processo com os privilégios do seu usuário pode ler a chave ou usar o relay. Mantenha sua conta do sistema exclusiva e use uma conta separada para programas que não sejam de confiança. Se suspeitar de acesso indevido, revogue o pareamento, encerre o pata-desktop e proteja a conta antes de gerar uma nova identidade.
+Um processo com os privilégios do seu usuário pode ler a chave ou usar o conector. Use outra conta do sistema para programas em que não confia. Se suspeitar de acesso indevido, revogue o pareamento, encerre o pata-desktop e proteja a conta antes de parear de novo.

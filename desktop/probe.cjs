@@ -1,26 +1,32 @@
-// Native MCP discovery in CI. Do not send input to the runner's desktop.
+// CI contract check of the staged driver. Reads the tool definitions only.
+// It sends no input and takes no capture.
 const { join } = require("node:path");
 const fs = require("node:fs");
-const readline = require("node:readline");
-const { spawn } = require("node:child_process");
-const dir = join(__dirname, "driver");
-const driver = join(dir, fs.readFileSync(join(dir, "entry.txt"), "utf8").trim());
-const child = spawn(driver, ["mcp", "--direct"], { stdio: ["pipe", "pipe", "inherit"] });
-const send = (method, id, params) => child.stdin.write(JSON.stringify({ jsonrpc:"2.0", method, id, params })+"\n");
-process.exitCode = 1;
-const deadline = setTimeout(() => child.kill(), 30000);
-child.on("exit", () => clearTimeout(deadline));
-readline.createInterface({input:child.stdout}).on("line", line => {
-  const response = JSON.parse(line);
-  if (response.error) throw Error(JSON.stringify(response.error));
-  if (response.id === 1) {
-    send("notifications/initialized");
-    send("tools/list", 2, {});
-  }
-  if (response.id === 2 && response.result.tools.length) {
-    console.log("Cua MCP tools:", response.result.tools.map(t=>t.name).join(", "));
-    process.exitCode = 0;
-    child.kill();
-  }
+const { createDriver } = require("./driver.cjs");
+
+const window = ["pid", "window_id"];
+const input = [...window, "delivery_mode"];
+const contract = {
+  list_windows: [], list_apps: [], get_window_state: [...window, "query", "max_image_dimension", "include_accessibility_tree"],
+  launch_app: ["name", "urls"], bring_to_front: window, move_cursor: ["scope", "x", "y"],
+  click: [...input, "scope", "element_token", "x", "y", "button", "count", "modifier"],
+  type_text: [...input, "scope", "element_token", "x", "y", "text", "literal"],
+  set_value: [...window, "element_token", "value"], press_key: [...input, "scope", "element_token", "key"], hotkey: [...input, "scope", "element_token", "keys"],
+  scroll: [...input, "scope", "element_token", "x", "y", "direction", "amount"],
+  drag: [...input, "scope", "from_x", "from_y", "to_x", "to_y"], invoke_menu: [...input, "path"],
+};
+async function probe() {
+  const dir = join(__dirname, "driver");
+  const driver = createDriver({ program: join(dir, fs.readFileSync(join(dir, "entry.txt"), "utf8").trim()), timeout: 30000 });
+  try {
+    const tools = new Map((await driver.list()).map(tool => [tool.name, tool.inputSchema?.properties ?? {}]));
+    const missing = Object.entries(contract).flatMap(([name, fields]) => !tools.has(name) ? [name] :
+      fields.filter(field => !Object.hasOwn(tools.get(name), field)).map(field => name + "." + field));
+    if (missing.length) throw Error("Contrato do motor mudou: " + missing.join(", "));
+    console.log("Motor compatível ·", tools.size, "ferramentas nativas,", Object.keys(contract).length, "usadas");
+  } finally { driver.close(); }
+}
+probe().catch(error => {
+  console.log("::error title=Motor de controle::" + error.message);
+  process.exitCode = 1;
 });
-send("initialize",1,{protocolVersion:"2025-06-18", capabilities:{}, clientInfo:{name:"pata",version:require("./package.json").version}});

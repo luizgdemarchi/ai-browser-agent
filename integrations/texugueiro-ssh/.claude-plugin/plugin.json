@@ -1,10 +1,28 @@
 {
   "name": "pata-remoto",
   "displayName": "pata-desktop · SSH",
-  "version": "0.4.2",
-  "description": "Use o pata-desktop pela conexão SSH restrita do computador pareado.",
+  "version": "0.5.0",
+  "description": "Controla o computador pareado pela conexão SSH restrita.",
+  "author": {
+    "name": "Luiz Gabriel De Marchi Nascimento",
+    "url": "https://github.com/luizgdemarchi"
+  },
+  "homepage": "https://github.com/luizgdemarchi/pata-desktop",
+  "repository": "https://github.com/luizgdemarchi/pata-desktop",
+  "license": "MIT",
+  "keywords": [
+    "pata",
+    "desktop",
+    "computer-use",
+    "accessibility",
+    "mcp"
+  ],
   "mcpServers": {
-    "pata-remoto-desktop": {"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/connect.cjs","desktop"]},
-    "pata-remoto-chrome": {"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/connect.cjs","chrome"]}
+    "pata-remoto-desktop": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/connect.cjs"
+      ]
+    }
   }
 }

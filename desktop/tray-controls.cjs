@@ -1,5 +1,5 @@
 const guard = require("./guard.cjs");
-const { isCapture, isObservation, isBackground, channelAllowed } = require("./modes.cjs");
+const { channelAllowed } = require("./modes.cjs");
 const { redact } = require("./privacy.cjs");
 const { createFeedback } = require("./feedback.cjs");
 const { diagnose } = require("./diagnostics.cjs");
@@ -8,9 +8,9 @@ const { phrases, runCommand } = require("./commands.cjs");
 
 const names = { free: "Livre", protected: "Protegido", assistant: "Assistente" };
 const descriptions = {
-  free: "Permite controlar o computador e habilitar Chrome e SSH. Sem máscaras, as capturas são integrais.",
-  protected: "Só o desktop local. Escolha os executáveis autorizados. Cada captura de janela ou ação exige confirmação.",
-  assistant: "Só observação do desktop local. O cliente não pode enviar cliques ou digitar.",
+  free: "Permite controlar todos os aplicativos, inclusive o navegador, e habilitar SSH. Sem máscaras, as capturas são integrais.",
+  protected: "Só clientes locais. Escolha os executáveis autorizados. Cada captura de janela ou ação exige confirmação.",
+  assistant: "Só clientes locais e só observação. O cliente não pode enviar cliques ou digitar.",
 };
 const separator = { type: "separator" };
 const info = label => ({ label, enabled: false });
@@ -40,7 +40,7 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
   }
   const mode = () => blocked() ? null : prefs.mode;
   const enabled = key => channelAllowed(mode(), key);
-  const status = () => blocked() || (["local/desktop", "local/chrome", "remote/desktop", "remote/chrome"].some(control.allowed)
+  const status = () => blocked() || (["local/desktop", "remote/desktop"].some(control.allowed)
     ? "Acesso liberado" : control.paired("local") ? "Pausado" : "Aguardando pareamento");
   const report = () => diagnose({ root, resources, control, registered, electron, mode: prefs.mode, activityStatus }) +
     (blocked() ? "\n" + blocked() : "");
@@ -56,26 +56,22 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
       cancelVoice();
       feedback.reset();
     },
-    authorize(msg, key, session) {
-      return guard.authorize(msg, { apps: prefs.apps, dialog, session });
+    authorize(call, key, session) {
+      return guard.authorize(call, { apps: prefs.apps, dialog, session });
     },
-    activity(msg, key) {
-      if (!key.endsWith("/desktop") || isObservation(msg) || msg.params.name === "get_window_state") return;
+    // Called with { name, background, point } right before each input.
+    activity(action) {
       // The person keeps using the mouse and keyboard during background work.
       // Double Esc and the global shortcut still stop it.
-      if (!isBackground(msg)) watcher?.noteAction();
-      if (prefs.indicator) feedback.show(msg);
+      if (!action.background) watcher?.noteAction();
+      if (prefs.indicator) feedback.show(action);
     },
-    filter(response, msg, key, session) {
+    filter(reply, call, key, session) {
       const regions = prefs.masks.map(id => masks[id].region);
-      const capture = isCapture(msg) || msg.params.name === "get_window_state";
-      const content = response?.result?.content;
-      const hasImage = Array.isArray(content) && content.some(item => item?.type === "image");
-      const strict = prefs.mode !== "free" || (prefs.incremental && (capture || hasImage));
-      let clean = redact(response, { nativeImage, regions, strict, capture,
+      let clean = redact(reply, { nativeImage, regions, strict: prefs.mode !== "free",
         allowUnmasked: prefs.mode === "free" || prefs.allowUnmasked });
-      if (prefs.mode === "protected") clean = guard.record(clean, msg, session);
-      return prefs.incremental && (strict || regions.length) ? feedback.delta(clean, session) : clean;
+      if (prefs.mode === "protected") clean = guard.record(clean, call, session);
+      return clean && prefs.incremental ? feedback.delta(clean, session) : clean;
     },
   };
 
@@ -130,14 +126,14 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     const selected = prefs.masks.includes(id);
     const patch = { masks: selected ? prefs.masks.filter(key => key !== id) : [...prefs.masks, id], allowUnmasked: false };
     if (!patch.masks.length && prefs.mode === "free")
-      return confirm("Remover a última máscara?", "No modo Livre, o desktop poderá enviar imagens e textos integrais.", patch);
+      return confirm("Remover a última máscara?", "No modo Livre, o cliente poderá receber imagens e textos integrais.", patch);
     save(patch);
   }
   async function execute(phrase) {
     const before = generation;
     const detail = await runCommand(phrase, { stop, diagnose: report, mode, dialog,
       allowed: () => generation === before && control.allowed("local/desktop"),
-      status: () => modeName() + " · " + status() + "\nDesktop local · " + (control.allowed("local/desktop") ? "liberado" : "pausado"),
+      status: () => modeName() + " · " + status() + "\nControle local · " + (control.allowed("local/desktop") ? "liberado" : "pausado"),
     });
     if (generation === before || phrase === "Parar tudo")
       await dialog.showMessageBox({ title: "pata-desktop", message: phrase, detail });
@@ -180,7 +176,7 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
           click: () => save({ apps: prefs.apps.filter(app => app !== file) }) })),
       ] },
       { label: "Máscaras de captura", enabled: configured, submenu: [
-        info("Áreas fixas da imagem do desktop"), info("Não acompanham janelas ou senhas"),
+        info("Áreas fixas de cada imagem enviada"), info("Não acompanham janelas ou senhas"),
         ...Object.entries(masks).map(([id, mask]) => ({ label: mask.label, type: "checkbox",
           checked: prefs.masks.includes(id), click: () => toggleMask(id) })),
         separator,

@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .stilo/logs/
-.e2e-tmp/
 
 desktop/driver/
 desktop/out/

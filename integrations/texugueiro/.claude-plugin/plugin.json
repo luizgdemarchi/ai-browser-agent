@@ -1,10 +1,29 @@
 {
   "name": "pata",
   "displayName": "pata-desktop",
-  "description": "pata-desktop — controle do computador e dos perfis do Chrome pela bandeja.",
-  "version": "0.4.2",
+  "version": "0.5.0",
+  "description": "Permite que agentes de IA vejam e controlem os aplicativos do computador pelas APIs nativas do sistema, em primeiro ou segundo plano.",
+  "author": {
+    "name": "Luiz Gabriel De Marchi Nascimento",
+    "url": "https://github.com/luizgdemarchi"
+  },
+  "homepage": "https://github.com/luizgdemarchi/pata-desktop",
+  "repository": "https://github.com/luizgdemarchi/pata-desktop",
+  "license": "MIT",
+  "keywords": [
+    "pata",
+    "desktop",
+    "computer-use",
+    "accessibility",
+    "mcp"
+  ],
   "mcpServers": {
-    "pata-desktop": {"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/relay.cjs","desktop"]},
-    "pata-chrome": {"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/relay.cjs","chrome"]}
+    "pata-desktop": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/relay.cjs",
+        "desktop"
+      ]
+    }
   }
 }

@@ -13,11 +13,7 @@ on:
       - 'scripts/setup-desktop.mjs'
       - 'scripts/desktop-packages.json'
       - 'desktop/**'
-      - 'test/unit/activity.test.ts'
-      - 'test/unit/guard.test.ts'
-      - 'test/unit/voice.test.ts'
-      - 'test/e2e/desktop.py'
-      - 'test/e2e/installed.cjs'
+      - 'test/**'
       - 'integrations/texugueiro/relay.cjs'
 permissions:
   contents: read
@@ -29,9 +25,11 @@ jobs:
       matrix:
         runner: [windows-2025, windows-11-arm, macos-15-intel, macos-arm64, ubuntu-24.04, ubuntu-24.04-arm]
 
-    runs-on: ${{ matrix.runner == 'macos-arm64' && (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || 'macos-latest') || matrix.runner }}
+    # GitHub often has no free Apple Silicon machine and cancels the job. Unsigned
+    # packages are built on Intel. Signed tags still use the native machine.
+    runs-on: ${{ matrix.runner == 'macos-arm64' && (startsWith(github.ref, 'refs/tags/') && 'macos-latest' || 'macos-15-intel') || matrix.runner }}
     env:
-      PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' && github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
+      PATA_CROSS_MAC_ARM64: ${{ matrix.runner == 'macos-arm64' && !startsWith(github.ref, 'refs/tags/') }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -43,9 +41,13 @@ jobs:
       - name: Install Windows test dependencies
         if: runner.os == 'Windows'
         run: npm ci --ignore-scripts
+      # These compile Windows helpers. Slow machines need them alone.
       - name: Test Windows activity, window guard and speech helpers
         if: runner.os == 'Windows'
         run: npm test -- test/unit/activity.test.ts test/unit/guard.test.ts test/unit/voice.test.ts
+      - name: Run every other unit test on Windows
+        if: runner.os == 'Windows'
+        run: npm test -- --testTimeout=60000 --exclude test/unit/activity.test.ts --exclude test/unit/guard.test.ts --exclude test/unit/voice.test.ts
       - run: node scripts/setup-desktop.mjs --stage
       - name: Discover native MCP tools
         if: env.PATA_CROSS_MAC_ARM64 != 'true'
@@ -109,9 +111,29 @@ jobs:
           PATA_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
           CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
           CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && (runner.os == 'Windows' && secrets.WIN_CSC_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_PASSWORD) || '' }}
-      - name: Verify Apple Silicon application architecture
+      - name: Verify Apple Silicon application and driver
         if: matrix.runner == 'macos-arm64'
-        run: lipo desktop/dist/mac-arm64/pata-desktop.app/Contents/MacOS/pata-desktop -verify_arch arm64
+        run: |
+          app=desktop/dist/mac-arm64/pata-desktop.app
+          lipo "$app/Contents/MacOS/pata-desktop" -verify_arch arm64
+          lipo "$app/Contents/Resources/driver/$(cat "$app/Contents/Resources/driver/entry.txt")" -verify_arch arm64
+      - name: Ad hoc sign the community Apple Silicon bundle
+        if: env.PATA_CROSS_MAC_ARM64 == 'true'
+        run: |
+          app=desktop/dist/mac-arm64/pata-desktop.app
+          driver="$app/Contents/Resources/driver"
+          codesign --force --sign - "$driver/$(cat "$driver/entry.txt")"
+          codesign --force --deep --sign - "$app"
+      - name: Verify Apple Silicon signature
+        if: matrix.runner == 'macos-arm64'
+        run: |
+          app=desktop/dist/mac-arm64/pata-desktop.app
+          # Apple Silicon refuses to start code without at least an ad hoc signature.
+          if ! result=$(codesign --verify --strict --verbose=2 "$app" 2>&1); then
+            detail=$(printf '%s\n' "$result"; codesign -dvv "$app" 2>&1 | head -12)
+            echo "::error title=Assinatura::${detail//$'\n'/%0A}"
+            exit 1
+          fi
       - name: Build disk image if only the application was produced
         if: runner.os == 'macOS' && !startsWith(github.ref, 'refs/tags/v')
         working-directory: desktop
@@ -147,21 +169,33 @@ jobs:
       - name: Verify packaged tray and default permissions
         if: matrix.runner == 'ubuntu-24.04'
         run: timeout 90s xvfb-run -a node test/e2e/installed.cjs
+      - name: Block browser extensions and first-run screens
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($browser in 'Microsoft\Edge', 'Google\Chrome') {
+            $key = "HKLM:\SOFTWARE\Policies\$browser"
+            New-Item "$key\ExtensionInstallBlocklist" -Force | Out-Null
+            New-ItemProperty "$key\ExtensionInstallBlocklist" -Name 1 -Value '*' -Force | Out-Null
+            foreach ($name in 'HideFirstRunExperience', 'BrowserSignin', 'PromotionalTabsEnabled') {
+              New-ItemProperty $key -Name $name -PropertyType DWord -Value ([int]($name -eq 'HideFirstRunExperience')) -Force | Out-Null
+            }
+          }
+      - name: Close setup windows of the Windows image
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Stop-Process -Name WWAHost, SystemPropertiesPerformance -Force -ErrorAction SilentlyContinue; exit 0
+      - name: Operate real applications in the background and in the foreground
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        id: native
+        run: node test/e2e/native.cjs
+      - name: "Windows · ${{ steps.native.outputs.failed || 'Falha ao iniciar ou encerrar a sessão' }}"
+        if: failure() && steps.native.outcome == 'failure'
+        shell: pwsh
+        env:
+          FAILED_CHECKS: ${{ steps.native.outputs.failed }}
+        run: Add-Content $env:GITHUB_STEP_SUMMARY "Falhas do controle nativo · $env:FAILED_CHECKS"
       - name: Require successful native MCP discovery
         if: env.PATA_CROSS_MAC_ARM64 != 'true' && steps.mcp.outcome != 'success'
         run: node -e "process.exit(1)"
-
-  graphical:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: sudo apt-get update && sudo apt-get install -y xvfb python3-tk python3-pil python3-pynput
-      - run: xvfb-run -a /usr/bin/python3 test/e2e/desktop.py
-        env:
-          AI_BROWSER_PYTHON: /usr/bin/python3

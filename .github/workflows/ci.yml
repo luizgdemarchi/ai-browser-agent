@@ -11,9 +11,6 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      # The e2e test does not run here, so skip the Chrome for Testing download.
-      PUPPETEER_SKIP_DOWNLOAD: "true"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,12 +19,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # No install scripts: nothing here needs them (the e2e Chrome download is skipped).
       - run: npm ci --ignore-scripts
+      - run: npm run typecheck
       - run: npm test
-      - run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Pata-Chrome
-          path: dist/extension/
-          if-no-files-found: error
