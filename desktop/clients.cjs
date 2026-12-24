@@ -2,15 +2,24 @@ const fs = require("node:fs");
 const { join } = require("node:path");
 
 // The AppImage mount changes on every launch. Keep the relay identity stable
-// across mounts and updates, and use the executable outside the mount.
-function connection({ root, resources, platform = process.platform, program = process.execPath, appImage = process.env.APPIMAGE }) {
+// across mounts and updates. Point clients at the current tray runtime.
+function connection({ root, resources, platform = process.platform, program = process.execPath }) {
   const packaged = join(resources, "relay.cjs");
   const env = { ELECTRON_RUN_AS_NODE: "1" };
   if (platform !== "linux") return { command: program, args: [packaged, "desktop"], env };
   const relay = join(root, "relay.cjs");
   const code = fs.readFileSync(packaged);
   if (!fs.existsSync(relay) || !fs.readFileSync(relay).equals(code)) fs.writeFileSync(relay, code, { mode: 0o600 });
-  return { command: appImage || program, args: [relay, "desktop"], env };
+  const runtime = join(root, "pata-runtime");
+  let current;
+  try { current = fs.readlinkSync(runtime); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+  if (current !== program) {
+    const temp = runtime + "." + require("node:crypto").randomUUID();
+    fs.symlinkSync(program, temp);
+    fs.renameSync(temp, runtime);
+  }
+  return { command: runtime, args: [relay, "desktop"], env };
 }
 const quote = (value, platform) => platform === "win32" ? '"' + value + '"' : "'" + value.replaceAll("'", "'\\''") + "'";
 
