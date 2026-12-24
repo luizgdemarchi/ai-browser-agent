@@ -162,6 +162,10 @@ jobs:
               New-ItemProperty $key -Name $name -PropertyType DWord -Value ([int]($name -eq 'HideFirstRunExperience')) -Force | Out-Null
             }
           }
+      - name: Close setup windows of the Windows image
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Stop-Process -Name WWAHost, SystemPropertiesPerformance -Force -ErrorAction SilentlyContinue; exit 0
       - name: Operate real applications in the background and in the foreground
         if: runner.os == 'Windows'
         timeout-minutes: 10

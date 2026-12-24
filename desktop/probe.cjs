@@ -7,7 +7,7 @@ const { createDriver } = require("./driver.cjs");
 const window = ["pid", "window_id"];
 const input = [...window, "delivery_mode"];
 const contract = {
-  list_windows: [], get_window_state: [...window, "query", "max_image_dimension", "include_accessibility_tree"],
+  list_windows: [], list_apps: [], get_window_state: [...window, "query", "max_image_dimension", "include_accessibility_tree"],
   launch_app: ["name", "urls"], bring_to_front: window, move_cursor: ["scope", "x", "y"],
   click: [...input, "scope", "element_token", "x", "y", "button", "count", "modifier"],
   type_text: [...input, "scope", "element_token", "x", "y", "text", "literal"],

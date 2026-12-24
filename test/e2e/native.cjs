@@ -160,29 +160,42 @@ async function main() {
     });
     await check("Explorador de Arquivos em segundo plano", async () => {
       let folder = await quietly(() => call("open_app", { name: "File Explorer" }));
-      const first = folder.text.split("\n").find(line => line.includes("·") && line.includes('"'));
-      folder = await quietly(() => call("screenshot", { window: Number(/janela (\d+)/.exec(folder.text)[1]), query: "This PC|Este Computador|Documents|Windows" }));
-      folder = await quietly(() => call("click", { view: folder.view, element: control(folder, /(This PC|Documents)/) }));
-      return first + " → " + folder.text.split("\n").slice(0, 3).join(" | ");
+      const id = Number(/janela (\d+)/.exec(folder.text)[1]);
+      const title = async () => (await call("list_windows")).text.split("\n").find(line => line.startsWith("[" + id + "]"));
+      const first = await title();
+      folder = await quietly(() => call("screenshot", { window: id, query: "TreeItem", wait_ms: 1500 }));
+      if (!/TreeItem/.test(folder.text)) folder = await quietly(() => call("screenshot", { window: id }));
+      folder = await quietly(() => call("click", { view: folder.view, element: control(folder, /TreeItem.*"(This PC|Documents|Desktop|Downloads)/) }));
+      const last = await until(async () => { const now = await title(); return now !== first && now; });
+      assert.ok(last, "A pasta não mudou: " + folder.text.slice(0, 900));
+      return first + " → " + last;
     });
     await check("terminal", async () => {
       const file = join(tmpdir(), "pata-terminal.txt");
       rmSync(file, { force: true });
-      let shell = fail(await call("open_app", { name: "cmd" })), mode = "segundo plano";
-      const id = Number(/janela (\d+)/.exec(shell.text)?.[1]);
-      const type = extra => call("type_text", { view: shell.view, text: 'echo pata> "%TEMP%\\pata-terminal.txt"', ...extra });
-      let typed = await type();
-      if (typed.code === "FOREGROUND_REQUIRED") { mode = "primeiro plano, após aviso claro"; typed = await type({ foreground: true }); }
-      const extra = mode === "segundo plano" ? {} : { foreground: true };
-      let sent = await call("press_keys", { view: fail(typed).view, keys: ["enter"], ...extra });
-      if (sent.code === "FOREGROUND_REQUIRED") {
-        mode += ", Enter em primeiro plano";
+      const names = ["cmd", "Terminal"];
+      let note = "";
+      for (const name of names) {
+        let shell = fail(await call("open_app", { name })), mode = "segundo plano";
+        const id = Number(/janela (\d+)/.exec(shell.text)?.[1]);
+        await delay(2500);
         shell = fail(await call("screenshot", { window: id }));
-        sent = await call("press_keys", { view: shell.view, keys: ["enter"], foreground: true });
+        const send = async (tool, args) => {
+          let sent = await call(tool, { view: shell.view, ...args });
+          if (sent.code === "FOREGROUND_REQUIRED") {
+            mode = "primeiro plano, após aviso claro";
+            sent = await call(tool, { view: shell.view, ...args, foreground: true });
+          }
+          return sent;
+        };
+        const typed = await send("type_text", { text: 'cmd /c "echo pata> ' + file + '"' });
+        if (typed.code === "TEXT_NOT_SUPPORTED") { note = "console clássico recusado com aviso claro; "; continue; }
+        shell = fail(typed);
+        fail(await send("press_keys", { keys: ["enter"] }));
+        assert.ok(await until(() => existsSync(file)), name + " não executou o comando: " + shell.text.slice(0, 600));
+        return note + name + " · " + mode;
       }
-      fail(sent);
-      assert.ok(await until(() => existsSync(file)), "O comando não rodou: " + sent.text.slice(0, 600));
-      return mode;
+      throw Error(note + "nenhum terminal aceitou texto");
     });
     await state("front " + person.id);
     await check("Calculadora", async () => {
@@ -194,7 +207,7 @@ async function main() {
       }
       assert.match(calc.text, /\b42\b/);
       return "6 × 7 = 42";
-    }, { optional: true });
+    });
 
     const visits = [];
     const page = `<!doctype html><title>Pata Teste</title><label>Nome <input id=n></label><button onclick="fetch('/clique?n='+encodeURIComponent(n.value));document.title='Clicado'">Enviar</button>
@@ -202,7 +215,8 @@ async function main() {
     const server = createServer((request, response) => { visits.push(request.url); response.end(page); }).listen(0, "127.0.0.1");
     await new Promise(done => server.once("listening", done));
     await check("navegador sem extensão", async () => {
-      let tab = fail(await call("open_app", { url: "http://127.0.0.1:" + server.address().port + "/" }));
+      let tab = await quietly(() => call("open_app", { url: "http://127.0.0.1:" + server.address().port + "/" }));
+      const opened = tab.text.split("\n")[0];
       const line = await until(async () => (await call("list_windows")).text.split("\n").find(item => item.includes("Pata Teste")), 40);
       assert.ok(line, "Página não abriu: " + tab.text.slice(0, 300));
       const id = Number(/\[(\d+)\]/.exec(line)[1]);
@@ -216,15 +230,17 @@ async function main() {
         }
         tab = fail(next);
       };
-      const find = async pattern => {
-        const found = await until(async () => { tab = fail(await call("screenshot", { window: id, query: "Nome|Enviar" })); return pattern.test(tab.text); }, 20);
-        assert.ok(found, "Página sem controles: " + tab.text.slice(0, 600));
-        return control(tab, pattern);
-      };
+      const find = pattern => until(async () => {
+        tab = fail(await call("screenshot", { window: id }));
+        try { return control(tab, pattern); } catch { return 0; }
+      }, 10).then(found => {
+        assert.ok(found, "Página sem o controle " + pattern + ": " + tab.text.slice(tab.text.indexOf("Document"), tab.text.indexOf("Document") + 700));
+        return found;
+      });
       await step("type_text", { element: await find(/^Edit.*Nome/), text: "Ada" });
       await step("click", { element: await find(/Button.*Enviar/) });
       assert.ok(await until(() => visits.includes("/clique?n=Ada")), "Pedidos: " + visits.join(" ") + " · " + tab.text.slice(0, 500));
-      return mode + " · " + line.slice(0, 80);
+      return mode + " · " + line.slice(0, 80) + " · " + opened;
     });
     server.close();
 

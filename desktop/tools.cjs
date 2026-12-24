@@ -36,7 +36,8 @@ const tools = [
       wait_ms: integer("Espera antes de capturar, para carregamentos e animações.", 0, 10000) }, [], observes),
   tool("open_app", "Abrir aplicativo ou endereço",
     "Abre um aplicativo instalado pelo nome ou um endereço http(s) no navegador padrão. " +
-    "Devolve a captura da janela nova quando ela aparece. Informe name ou url, nunca os dois.",
+    "Devolve a captura da janela quando ela aparece. Alguns aplicativos tomam o foco por um instante ao abrir. " +
+    "Nesse caso, a janela da pessoa volta para a frente e a resposta avisa. Informe name ou url, nunca os dois.",
     { name: string("Nome do aplicativo como aparece no sistema, por exemplo Calculadora.", 200),
       url: string("Endereço completo que começa com http:// ou https://.", 2000) }),
   tool("click", "Clicar",

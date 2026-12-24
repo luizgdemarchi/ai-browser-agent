@@ -41,7 +41,7 @@ function fixture({ platform = "win32" } = {}) {
     expect(validate(name, args)).toBeUndefined();
     return computer.run(name, args, { before, ...context });
   };
-  const inputs = () => driver.call.mock.calls.filter(([name]) => !["list_windows", "get_window_state"].includes(name));
+  const inputs = () => driver.call.mock.calls.filter(([name]) => !["list_windows", "list_apps", "get_window_state"].includes(name));
   return { state, driver, displays, run, before, inputs, computer };
 }
 
@@ -214,6 +214,34 @@ it("opens applications and addresses without choosing an unrelated window", asyn
   expect(await run("open_app", { name: "Editor" })).toMatchObject({ view: 2, notes: ["Aberto em segundo plano.", expect.stringContaining("janela 2")] });
   state.results.launch_app = { isError: true, content: [] };
   await expect(run("open_app", { name: "Nada" })).rejects.toMatchObject({ code: "APP_NOT_FOUND" });
+});
+
+it("gives the keyboard back when an application takes it while opening", async () => {
+  const { state, run, inputs } = fixture();
+  let active = 20; // The person types in window 2, below window 1.
+  state.results.list_apps = () => ({ structuredContent: { apps: [{ pid: 0, active: false }, { pid: active, active: true }] } });
+  state.results.launch_app = () => { state.windows.push(win(8, 9)); active = 80; return { structuredContent: {} }; };
+  const taken = await run("open_app", { name: "Calculadora" });
+  expect(inputs()).toEqual([["launch_app", { name: "Calculadora" }], ["bring_to_front", { pid: 20, window_id: 2 }]]);
+  expect(taken.notes[0]).toContain("voltou para a frente");
+
+  // The person moved to another window meanwhile. Leave it alone.
+  active = 20;
+  state.results.launch_app = () => { state.windows.push(win(9, 10)); active = 10; return { structuredContent: {} }; };
+  const moved = await run("open_app", { name: "Notas" });
+  expect(moved.notes[0]).toBe("Aberto em segundo plano.");
+
+  active = 20;
+  state.results.launch_app = () => { state.windows.push(win(12, 11)); active = 120; return { structuredContent: {} }; };
+  state.results.bring_to_front = { isError: true, content: [] };
+  expect((await run("open_app", { name: "Paint" })).notes[0]).toContain("Avise-a");
+});
+
+it("finds the browser window that received a new tab", async () => {
+  const { state, run } = fixture();
+  state.windows.push(win(6, 3, { app_name: "msedge.exe", title: "Início" }));
+  state.results.launch_app = () => { state.windows[0].title = "Outra música"; state.windows[3].title = "Página"; return { structuredContent: {} }; };
+  expect((await run("open_app", { url: "https://example.com/" })).notes[1]).toContain("janela 6");
 });
 
 it("tells a minimized window from a closed one and warns about stale browser images", async () => {

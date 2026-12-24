@@ -84,5 +84,6 @@ Com capturas incrementais, “Sem alterações” se refere à última imagem re
 | `WINDOW_NOT_FOUND` | Liste as janelas. Ela pode ter fechado ou trocado de número. |
 | `ELEVATED_WINDOW` | O aplicativo roda como administrador. Só a pessoa pode operá-lo. |
 | `CAPTURE_BLOCKED`, `PROTECTED_WINDOW` | É uma proteção. Pare e explique. |
+| `TEXT_NOT_SUPPORTED` | A janela não recebe texto, nem em primeiro plano. Use outro aplicativo ou peça para a pessoa digitar. |
 | `FOREGROUND_DENIED` | Peça para a pessoa clicar na janela. |
 | `DRIVER_STOPPED`, `ACTION_FAILED` | Capture de novo e confira o que aconteceu antes de repetir. |

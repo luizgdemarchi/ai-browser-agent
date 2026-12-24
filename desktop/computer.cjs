@@ -2,6 +2,7 @@ const { LONG_EDGE } = require("./displays.cjs");
 
 const TEXT_LIMIT = 12000; // Characters of accessibility text per reply.
 const VIEW_LIMIT = 64;
+const BROWSER = /edge|chrom|firefox|brave|opera|vivaldi|safari|browser/i;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const refuse = (code, message, details) => { throw Object.assign(Error(message), { code, details }); };
 
@@ -19,6 +20,7 @@ const refusals = new Map(Object.entries({
   foreground_unavailable: ["FOREGROUND_DENIED", "O sistema não permitiu trazer a janela para a frente. Peça para a pessoa clicar nela."],
   menu_path_unavailable: ["MENU_NOT_FOUND", "Este caminho de menu não existe ou não está acessível. Confira os nomes na captura."],
   option_not_found: ["ACTION_FAILED", "A opção não existe neste controle."],
+  input_delivery_unavailable: ["TEXT_NOT_SUPPORTED", "Esta janela não recebe texto do controle nativo, nem em primeiro plano. Use outro aplicativo, como o Terminal do Windows no lugar do console clássico, ou peça para a pessoa digitar."],
   app_unresponsive: ["APP_NOT_RESPONDING", "O aplicativo não está respondendo. Espere e capture de novo."],
 }));
 const needsForeground = ["FOREGROUND_REQUIRED",
@@ -234,8 +236,25 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
     return next;
   }
 
+  // The window that has the keyboard. Stacking order alone can't tell: a new
+  // window may be on top without focus. Only Windows lets applications take it.
+  async function focused() {
+    if (platform !== "win32") return;
+    const active = ((await driver.call("list_apps")).structuredContent?.apps ?? []).find(item => item.active);
+    return active && (await windows()).list.find(item => item.pid === active.pid && item.visible);
+  }
+  // Several applications activate themselves when they open. Give the keyboard
+  // back only while the new window has it. The person may have moved on.
+  async function giveBack(person, found) {
+    if (!person || person.id === found.id || (await focused())?.id !== found.id) return "Aberto em segundo plano.";
+    const back = await driver.call("bring_to_front", { pid: person.pid, window_id: person.id });
+    return back.isError ? "O aplicativo tomou o foco da pessoa ao abrir e o sistema não deixou devolver. Avise-a." :
+      "O aplicativo tomou o foco ao abrir. A janela que a pessoa usava voltou para a frente.";
+  }
+
   async function open(args, { before }) {
-    const previous = new Set((await windows()).list.map(item => item.id));
+    const person = await focused();
+    const previous = new Map((await windows()).list.map(item => [item.id, item.title]));
     before({ name: "open_app", background: true });
     const result = await driver.call("launch_app", args.url ? { urls: [args.url] } : { name: args.name });
     try { outcome(result); }
@@ -251,14 +270,17 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       found = candidates.find(item => !previous.has(item.id) && launched.has(item.id)) ??
         candidates.find(item => !previous.has(item.id)) ??
         // Single-instance applications answer with the window they already had.
-        (i >= 5 ? candidates.find(item => launched.has(item.id)) : undefined);
+        (i >= 5 ? candidates.find(item => launched.has(item.id)) : undefined) ??
+        // An open browser adds a tab, which changes the title of its window.
+        (i >= 3 && args.url ? candidates.find(item => BROWSER.test(item.app) && previous.get(item.id) !== item.title) : undefined);
     }
     if (!found) return { notes: ["Abertura solicitada, sem janela nova até agora. " +
       (args.url ? "O endereço pode ter aberto em uma janela de navegador já existente." : "Liste as janelas de novo em alguns segundos.")],
       ...listing(listed.list, listed.front) };
     await pause(settle);
+    const note = await giveBack(person, found);
     const next = await lookAtWindow(found.id);
-    next.notes.unshift("Aberto em segundo plano.");
+    next.notes.unshift(note);
     return next;
   }
 

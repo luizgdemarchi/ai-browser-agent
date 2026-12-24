@@ -2,6 +2,9 @@
 param([string]$Log, [string]$Title = 'Pata Alvo', [int]$X = 60, [int]$Y = 60)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# The process starts hidden to have no console window. Windows applies that to
+# the first window too, so the form needs a second, explicit show.
+$native = Add-Type -PassThru -Name Native -Namespace Pata -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);'
 function Record($text) { [IO.File]::AppendAllText($Log, $text + "`n") }
 $form = New-Object Windows.Forms.Form
 $form.Text = $Title; $form.StartPosition = 'Manual'; $form.KeyPreview = $true
@@ -28,5 +31,5 @@ $area.add_MouseUp({ param($s, $e) Record "cima=$($e.X),$($e.Y),$($e.Button)" })
 $form.Controls.AddRange(@($name, $count, $list, $area, $menu))
 $timer = New-Object Windows.Forms.Timer; $timer.Interval = 100; $script:top = 0
 $timer.add_Tick({ if ($list.TopIndex -ne $script:top) { $script:top = $list.TopIndex; Record "topo=$script:top" } })
-$form.add_Shown({ $timer.Start(); Record "janela=$($form.Handle)" })
+$form.add_Shown({ [void]$native::ShowWindow($form.Handle, 5); $timer.Start(); Record "janela=$($form.Handle)" })
 [Windows.Forms.Application]::Run($form)
