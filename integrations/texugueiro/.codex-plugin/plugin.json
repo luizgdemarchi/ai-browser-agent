@@ -1,6 +1,6 @@
 {
   "name": "pata",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Permite que agentes de IA vejam e controlem os aplicativos do computador pelas APIs nativas do sistema, em primeiro ou segundo plano.",
   "author": {
     "name": "Luiz Gabriel De Marchi Nascimento",
