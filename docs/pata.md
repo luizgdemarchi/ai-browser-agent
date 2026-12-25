@@ -100,7 +100,7 @@ O instalador inclui o Electron, o [Cua Driver](https://github.com/trycua/cua) da
 A versão comunitária usa assinatura de procedência do GitHub Actions com Sigstore. Para conferir um instalador antes de abrir, baixe também o arquivo `provenance.json` da mesma versão. Na pasta dos dois arquivos, use o GitHub CLI com suporte a `gh attestation verify`. Substitua o nome do instalador e o texto COMMIT pelo SHA completo que você conferiu no histórico da versão.
 
 ```sh
-gh attestation verify Pata-0.5.0-Windows-x64.exe --bundle provenance.json --repo luizgdemarchi/pata-desktop --signer-workflow luizgdemarchi/pata-desktop/.github/workflows/community.yml --source-ref refs/heads/main --source-digest COMMIT --deny-self-hosted-runners
+gh attestation verify Pata-0.5.1-Windows-x64.exe --bundle provenance.json --repo luizgdemarchi/pata-desktop --signer-workflow luizgdemarchi/pata-desktop/.github/workflows/community.yml --source-ref refs/heads/main --source-digest COMMIT --deny-self-hosted-runners
 ```
 
 Prossiga somente se a verificação passar. O atestado vincula o conteúdo ao fluxo, ao repositório e ao commit. Ele não garante que o código esteja livre de falhas. A versão comunitária não tem Authenticode nem notarização Apple.

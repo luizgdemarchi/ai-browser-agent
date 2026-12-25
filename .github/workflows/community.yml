@@ -100,25 +100,19 @@ jobs:
           sha256sum -c SHA256SUMS
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           cat > ../notes.md <<NOTES
-          O pata-desktop agora tem um único modo de operação, o controle nativo do computador. A extensão do Chrome foi removida. O agente opera o navegador como qualquer outro aplicativo.
+          ### Novidades da $VERSION para Linux
 
-          ### Depois de atualizar
+          O Pata usa a acessibilidade do Linux (AT-SPI) para preencher campos e clicar em controles de janelas em segundo plano. Se o sistema não informar qual janela está na frente, o agente precisa escolher a janela pelo número.
 
-          1. **Texugueiro:** atualize o plugin e abra uma conversa nova.
-          2. **Claude Code e Codex:** remova o plugin antigo \`ai-browser-agent\` e [conecte o agente de novo](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/pareamento.md#conectar-o-agente).
-          3. **Chrome:** se instalou a extensão pata-desktop, remova-a em \`chrome://extensions\`. A lista de domínios bloqueados fazia parte dela e deixou de existir.
+          Testamos duas janelas GTK no Ubuntu com X11, em x64 e ARM64. O teste confirmou que o Pata preenche e clica na janela coberta sem mudar o foco, a posição do ponteiro ou o conteúdo da área de transferência. No Wayland, captura e entrada dependem do compositor.
 
-          Se você usa a 0.4.0 ou anterior, feche o aplicativo em **Sair** e instale este pacote uma vez. A partir da 0.4.1, use **Verificar atualizações** na bandeja.
+          ### Como atualizar
 
-          ### Novidades da 0.5.0
+          1. A partir da 0.4.1, use **Verificar atualizações** na bandeja. Em versões anteriores, escolha **Sair** e instale o pacote da sua arquitetura.
+          2. No Linux, abra o AppImage antes do cliente. Para usar Claude Code ou Codex sem instalar Node.js à parte, substitua o comando anterior pelo de **Conectar um cliente** na bandeja. O plugin separado continua exigindo Node.js.
+          3. No Texugueiro, atualize o plugin e abra uma conversa nova. No Linux, autorize **Tela, mouse e teclado** na bandeja por dez minutos e faça o [teste com um editor](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#primeiro-teste-no-linux).
 
-          - Ferramentas novas para listar e capturar janelas e monitores, clicar, digitar, preencher campos, rolar, arrastar, escolher no menu e abrir aplicativos. Cada ação devolve uma captura para o agente conferir o resultado.
-          - As ações em janelas acontecem em segundo plano, sem usar o seu mouse, o seu foco ou a sua área de transferência. Quando um aplicativo não aceita, a ferramenta avisa sem agir e o agente pede a sua concordância.
-          - Suporte a vários monitores, inclusive com escalas diferentes.
-          - **Conectar um cliente**, na bandeja, mostra o comando para Claude Code, Codex e outros clientes MCP. No Windows e no macOS, ele dispensa o Node.js.
-          - Até oito clientes locais podem ficar pareados.
-          - O modo **Assistente** também pode listar e escolher janelas.
-          - Com uma máscara de captura ativa, títulos de janelas e textos de controles também deixam de ser enviados.
+          Se você vem da série 0.4, siga as [instruções de migração](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#atualizar-da-versão-04). A extensão do Chrome e a lista de domínios bloqueados foram removidas na 0.5.0.
 
           ### Limites
 
