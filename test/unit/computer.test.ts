@@ -310,3 +310,22 @@ it("bounds accessibility text even for a single long line", async () => {
   expect(reply.details).toContain("Use query");
   expect(reply.details.length).toBeLessThan(12200);
 });
+
+it("addresses Linux AT-SPI controls through the snapshot without competing window IDs", async () => {
+  const { run, inputs } = fixture({ platform: "linux" });
+  await run("screenshot", { window: 2 });
+  await run("set_value", { view: 1, element: 0, value: "Linux" });
+  await run("click", { view: 2, element: 1 });
+  expect(inputs()).toEqual([
+    ["set_value", { pid: 20, element_token: "s00000001:0", value: "Linux", delivery_mode: "background" }],
+    ["click", { pid: 20, element_token: "s00000002:1", button: "left", count: 1, delivery_mode: "background" }],
+  ]);
+});
+
+it("does not guess the active window when Linux cannot determine stacking order", async () => {
+  const { run, state } = fixture({ platform: "linux" });
+  for (const item of state.windows) Object.assign(item, { z_index: null });
+  expect((await run("list_windows")).details).not.toContain("na frente");
+  await expect(run("screenshot")).rejects.toMatchObject({ code: "WINDOW_NOT_FOUND" });
+  expect((await run("screenshot", { window: 2 })).image).toBeDefined();
+});

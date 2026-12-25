@@ -18,6 +18,15 @@ Funciona com Texugueiro, Claude Code, Codex e outros clientes MCP, no Windows, m
 
 No pacote comunitário para Windows, o modo **Livre** libera o cliente pareado até uma pausa e volta a liberá-lo ao abrir o aplicativo. No macOS e no Linux, autorize na bandeja por dez minutos.
 
+## Primeiro teste no Linux
+
+1. Salve o AppImage da sua arquitetura em uma pasta permanente, dê permissão de execução e abra-o na sessão gráfica. Para controle de janelas, prefira X11.
+2. Use **Conectar um cliente** na bandeja e siga o [pareamento](docs/pareamento.md). O comando da bandeja executa o conector com o próprio AppImage.
+3. No modo **Livre**, autorize **Tela, mouse e teclado** por dez minutos. Abra um editor com um documento vazio, deixe a janela aberta e volte a outra janela.
+4. Peça “Escreva Linux no documento vazio do editor em segundo plano e confira o texto sem mudar meu foco”. Para interromper, use **Parar tudo**.
+
+Os aplicativos que expõem controles por AT-SPI permitem agir diretamente nesses controles. No Wayland, o compositor pode limitar a captura, o foco e a entrada. Consulte [os limites de segundo plano](docs/pata.md#trabalhar-em-segundo-plano).
+
 ## O que o agente pode fazer
 
 | Ferramenta | Para que serve |

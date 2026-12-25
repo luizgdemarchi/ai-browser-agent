@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readlinkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -18,12 +18,22 @@ it("runs the relay with the installed application, so Windows and macOS need no 
     args: [join(root, "relay.cjs"), "desktop"], env: { ELECTRON_RUN_AS_NODE: "1" } });
 });
 
-it("copies the relay out of an AppImage, whose own path changes at every start", () => {
+it.skipIf(process.platform === "win32")("copies the relay out of an AppImage, whose own path changes at every start", () => {
   const data = mkdtempSync(join(tmpdir(), "it's "));
   try {
-    const [claude] = clients({ root: data, resources: root, platform: "linux" });
-    expect(claude.text).toBe(`claude mcp add --scope user pata-desktop -- node '${join(data, "relay.cjs").replace("'", "'\\''")}' desktop`);
-    expect(claude.detail).toContain("Node.js");
+    const runtime = join(data, "pata-runtime");
+    const quoted = runtime.replace("'", "'\\''");
+    const program = "/tmp/mount-A/pata-desktop";
+    const [claude, codex, other] = clients({ root: data, resources: root, platform: "linux", program });
+    expect(claude.text).toBe(`claude mcp add --env ELECTRON_RUN_AS_NODE=1 --scope user pata-desktop -- '${quoted}' '${join(data, "relay.cjs").replace("'", "'\\''")}' desktop`);
+    expect(codex.text).toContain("--env ELECTRON_RUN_AS_NODE=1 pata-desktop -- '" + quoted + "'");
+    expect(JSON.parse(other.text).mcpServers["pata-desktop"]).toEqual({
+      command: runtime, args: [join(data, "relay.cjs"), "desktop"], env: { ELECTRON_RUN_AS_NODE: "1" }
+    });
+    expect(readlinkSync(runtime)).toBe(program);
+    const [next] = clients({ root: data, resources: root, platform: "linux", program: "/tmp/mount-B/pata-desktop" });
+    expect(next.text).toBe(claude.text);
+    expect(readlinkSync(runtime)).toBe("/tmp/mount-B/pata-desktop");
     expect(readFileSync(join(data, "relay.cjs"), "utf8")).toBe("code");
   } finally { rmSync(data, { recursive: true, force: true }); }
 });

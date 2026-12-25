@@ -75,6 +75,10 @@ Se o acesso for negado ou pausado, pare e avise. A pessoa pode ter usado **Parar
 
 Com capturas incrementais, “Sem alterações” se refere à última imagem recebida. Um recorte informa a origem dele: some esse deslocamento às posições medidas no recorte. Se perder a referência, peça para a pessoa desligar a opção.
 
+## Linux
+
+Use `list_windows` e escolha a janela pelo número, especialmente se a ordem for desconhecida. Prefira os controles AT-SPI por `element`. Em Wayland, se o compositor não identificar a janela, pare e avise. Não substitua a captura por uma do monitor sem autorização. Em caso de `DISPLAY_UNAVAILABLE`, peça à pessoa para abrir o Pata na sessão gráfica.
+
 ## Quando algo falha
 
 | Código | O que fazer |

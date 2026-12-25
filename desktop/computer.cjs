@@ -10,6 +10,8 @@ const refuse = (code, message, details) => { throw Object.assign(Error(message),
 
 // What the driver reports, in the words the agent and the person need.
 const refusals = new Map(Object.entries({
+  surface_identity_unproven: ["CAPTURE_FAILED", "O compositor Wayland não confirmou a identidade da janela. Confira as permissões de captura ou use uma sessão X11."],
+  screen_locked: ["CAPTURE_BLOCKED", "A sessão está bloqueada. Aguarde a pessoa desbloquear a tela."],
   background_uipi_blocked: ["ELEVATED_WINDOW", "Este aplicativo roda como administrador e o sistema bloqueia o controle. Só a pessoa pode operá-lo."],
   background_occluded: ["FOREGROUND_REQUIRED", "O ponto está coberto por outra janela. Tente o controle por element."],
   stale_element_token: ["STALE_VIEW", "A janela mudou. Capture de novo e use os números novos."],
@@ -34,6 +36,8 @@ function outcome(result) {
   const code = data.code ?? data.refusal?.code ?? data.error?.code;
   if (!result?.isError && data.effect !== "refused") return data.effect;
   const text = (result?.content ?? []).filter(item => item.type === "text").map(item => item.text).join("\n").slice(0, 400);
+  if (code === "tool_invocation_failed" && text.startsWith("X11 window enumeration unavailable:"))
+    refuse("DISPLAY_UNAVAILABLE", "Abra o Pata na sessão gráfica Linux da pessoa e confira a conexão com o servidor X11.");
   const [name, message] = refusals.get(code) ??
     (String(code).startsWith("background_") ? needsForeground : ["ACTION_FAILED", "O sistema recusou a ação. Capture de novo antes de tentar outra forma."]);
   refuse(name, message, text);
@@ -64,7 +68,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       (item.title || (item.visible && item.bounds.width >= 120 && item.bounds.height >= 80)));
     const fresh = known && list.filter(item => !known.has(item.id));
     known = new Map(list.map(item => [item.id, item]));
-    return { list, own, fresh: fresh ?? [], front: list.find(item => item.visible && item.title) };
+    return { list, own, fresh: fresh ?? [], front: list.find(item => item.visible && item.title && item.order !== -1) };
   }
   function describe(item, front, titles = true) {
     const place = item.minimized ? "minimizada" : !item.visible ? "fora da tela" :
@@ -99,6 +103,8 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
     const data = result.structuredContent ?? {};
     const image = (result.content ?? []).find(part => part.type === "image");
     if (result.isError || !image) {
+      const reason = data.code ?? data.refusal?.code ?? data.screenshot_error;
+      if (refusals.has(reason)) refuse(...refusals.get(reason));
       const now = (await windows()).list.find(other => other.id === id);
       if (!now) refuse("WINDOW_NOT_FOUND", "A janela foi fechada. Liste as janelas.");
       if (now.minimized) refuse(...refusals.get("window_minimized"));
@@ -149,6 +155,8 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
     const mode = { delivery_mode: args.foreground ? "foreground" : "background" };
     if (args.element !== undefined) {
       if (!view.snapshot) refuse("ELEMENT_NOT_FOUND", "Esta captura não tem controles numerados. Use x,y.");
+      // Linux AT-SPI tokens already bind both the process and the window.
+      if (platform === "linux") delete target.window_id;
       Object.assign(target, { element_token: view.snapshot + ":" + args.element });
     }
     if (args.x !== undefined) Object.assign(target, { x: args.x, y: args.y });
@@ -156,7 +164,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       case "click": return ["click", { ...target, ...mode, button: args.button ?? "left", count: args.count ?? 1,
         ...(args.modifiers?.length ? { modifier: args.modifiers } : {}) }];
       case "type_text": return ["type_text", { ...target, ...mode, text: args.text, literal: true }];
-      case "set_value": return ["set_value", { ...target, value: args.value }];
+      case "set_value": return ["set_value", { ...target, ...(platform === "linux" ? mode : {}), value: args.value }];
       case "press_keys": return args.keys.length === 1 ? ["press_key", { ...target, ...mode, key: args.keys[0] }] :
         ["hotkey", { ...target, ...mode, keys: args.keys }];
       case "scroll": return ["scroll", { ...target, ...mode, direction: args.direction, amount: args.amount ?? 3 }];
@@ -298,7 +306,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       const { list, front } = await windows();
       const filter = args.app?.toLowerCase();
       const items = filter ? list.filter(item => (item.app + " " + item.title).toLowerCase().includes(filter)) : list;
-      return { notes: [items.length ? items.length + " janelas, da frente para trás." : "Nenhuma janela encontrada."], ...listing(items, front) };
+      return { notes: [items.length ? items.length + (front ? " janelas, da frente para trás." : " janelas. Ordem desconhecida, escolha pelo número.") : "Nenhuma janela encontrada."], ...listing(items, front) };
     }
     if (name === "list_displays") return { notes: displays.list().map(({ number, width, height, x, y, primary }) =>
       "monitor " + number + " · " + width + "×" + height + " px · posição " + x + "," + y + (primary ? " · principal" : "")) };
@@ -307,7 +315,7 @@ function createComputer({ driver, displays, ownPid = process.pid, platform = pro
       if (args.display !== undefined) return lookAtDisplay(args.display);
       if (context.window) return lookAtWindow(context.window.id, { native: true, pid: context.window.pid });
       const id = args.window ?? (await windows()).front?.id;
-      if (id === undefined) refuse("WINDOW_NOT_FOUND", "Nenhuma janela na frente. Liste as janelas.");
+      if (id === undefined) refuse("WINDOW_NOT_FOUND", "Não foi possível identificar a janela da frente. Use list_windows e informe window.");
       return lookAtWindow(id, { query: args.query });
     }
     if (name === "open_app") return open(args, context);

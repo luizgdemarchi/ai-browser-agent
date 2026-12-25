@@ -13,7 +13,7 @@ assert.equal(process.env.GITHUB_ACTIONS, "true", "Este teste usa o mouse e o tec
 
 function packaged() {
   const { globSync } = require("node:fs");
-  const pattern = { win32: "desktop/dist/win*-unpacked/pata-desktop.exe", linux: "desktop/dist/linux*-unpacked/pata-desktop" }[process.platform];
+  const pattern = { win32: "desktop/dist/win*-unpacked/pata-desktop.exe", linux: "squashfs-root/pata-desktop" }[process.platform];
   const [program] = globSync(pattern);
   assert.ok(program, "Aplicativo empacotado ausente");
   return resolve(program);
@@ -37,12 +37,16 @@ async function continuous(program) {
 
 async function open({ auto }) {
   const program = auto ? await continuous(packaged()) : packaged();
-  const relay = join(program, "..", "resources", "relay.cjs");
+  const resources = join(program, "..", "resources");
   // Windows applications read the real profile, so only Linux gets another home.
   const home = process.platform === "win32" ? homedir() : mkdtempSync(join(tmpdir(), "pata-home-"));
   const root = join(home, ".pata");
   mkdirSync(root, { mode: 0o700 }); // Never replace an existing profile.
   mkdirSync(join(root, "clients"), { recursive: true, mode: 0o700 });
+  // Exercise the stable Linux runtime link and the actual tray command.
+  const config = require("../../desktop/clients.cjs").clients({ root, resources, program })[2];
+  const server = JSON.parse(config.text).mcpServers["pata-desktop"];
+  const relay = server.args[0];
   const keys = generateKeyPairSync("ed25519");
   const id = createHash("sha256").update(realpathSync(relay)).digest("hex");
   writeFileSync(join(root, "clients", "local-" + id + ".pem"), keys.privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
@@ -54,7 +58,7 @@ async function open({ auto }) {
     await delay(150);
   }
   // The installed executable runs the relay. No Node.js from the machine.
-  const client = spawn(program, [relay, "desktop"], { env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, stdio: ["pipe", "pipe", "inherit"] });
+  const client = spawn(server.command, server.args, { env: { ...env, ...server.env }, stdio: ["pipe", "pipe", "inherit"] });
   const waiting = new Map();
   let next = 0;
   createInterface({ input: client.stdout }).on("line", line => {
