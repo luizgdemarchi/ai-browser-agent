@@ -1,7 +1,7 @@
 {
   "name": "pata-remoto",
   "displayName": "pata-desktop · SSH",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Controla o computador pareado pela conexão SSH restrita.",
   "author": {
     "name": "Luiz Gabriel De Marchi Nascimento",

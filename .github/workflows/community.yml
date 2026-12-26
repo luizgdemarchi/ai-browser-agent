@@ -100,11 +100,13 @@ jobs:
           sha256sum -c SHA256SUMS
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           cat > ../notes.md <<NOTES
-          ### Novidades da $VERSION para Linux
+          ### Voz ao vivo no Windows
 
-          O Pata usa a acessibilidade do Linux (AT-SPI) para preencher campos e clicar em controles de janelas em segundo plano. Se o sistema não informar qual janela está na frente, o agente precisa escolher a janela pelo número.
+          Escolha **Voz ao vivo · comandos locais** na bandeja para falar comandos em sequência e ver as respostas no painel flutuante. No modo Livre com controle local autorizado, os comandos de abertura da Calculadora, do Bloco de Notas e do Explorador dispensam confirmação adicional.
 
-          Testamos duas janelas GTK no Ubuntu com X11, em x64 e ARM64. O teste confirmou que o Pata preenche e clica na janela coberta sem mudar o foco, a posição do ponteiro ou o conteúdo da área de transferência. No Wayland, captura e entrada dependem do compositor.
+          Para pedidos livres, escolha **Conversa com IA** e informe ao agente MCP local pareado o código do painel. O agente recebe a transcrição e pode enviá-la ao provedor de IA. Qualquer pessoa próxima pode falar comandos. A leitura das respostas é opcional. Fechar o painel da conversa pausa o controle local.
+
+          É necessário reconhecimento local pt-BR e, para conversar com a IA, suporte a ditado e um cliente que mantenha a conversa ativa. O fluxo de áudio foi testado por simulação. [Como usar a voz](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#voz-ao-vivo-no-windows).
 
           ### Como atualizar
 
