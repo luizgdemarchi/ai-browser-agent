@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { afterEach, expect, it, vi } from "vitest";
 // @ts-expect-error The command dispatcher ships directly in the Electron bundle.
-import { phrases, runCommand } from "../../desktop/commands.cjs";
+import { phrases, runCommand, runLiveCommand } from "../../desktop/commands.cjs";
 
 function fixture() {
   const hooks = {
@@ -130,4 +130,20 @@ it.each(["mode", "permission", "dialog", "spawn", "error"])("fails closed on %s 
   });
   expect(await run("Abrir calculadora")).toBe("Não foi possível executar o comando local.");
   if (failure !== "spawn" && failure !== "error") expect(runtime.launch).not.toHaveBeenCalled();
+});
+
+it("opens only fixed Windows apps in an authorized live session", async () => {
+  const { hooks, runtime } = fixture();
+  const run = (phrase: string) => runLiveCommand(phrase, hooks, runtime);
+  hooks.allowed.mockReturnValue(false);
+  await run("Abrir bloco de notas");
+  hooks.allowed.mockReturnValue(true);
+  hooks.mode.mockReturnValue("assistant");
+  await run("Abrir calculadora");
+  hooks.mode.mockReturnValue("free");
+  await run("Abrir bloco de notas & dir");
+  expect(runtime.launch).not.toHaveBeenCalled();
+  await run("Abrir bloco de notas");
+  expect(runtime.launch).toHaveBeenCalledExactlyOnceWith("C:\\Windows\\System32\\notepad.exe", [], { shell: false, stdio: "ignore" });
+  expect(hooks.dialog.showMessageBox).not.toHaveBeenCalled();
 });

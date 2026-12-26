@@ -250,3 +250,15 @@ it("closes on concurrent request ID reuse and on malformed messages", async () =
   second.send({ id: 1, method: "tools/list" });
   await vi.waitFor(() => expect(second.close).toHaveBeenCalled());
 });
+
+it("routes voice through the authenticated local session without writing transcripts to history", async () => {
+  const voiceTurn = vi.fn(() => ({ notes: ["transcrição privada"] }));
+  const { send, wait, run, control } = await fixture({ voiceTurn });
+  send(call(1, "voice_turn", { code: "123456" }), call(2, "voice_turn", { code: "123456", reply: "sem turno" }));
+  const replies = await wait(2);
+  expect(replies.find(r => r.id === 1).result.content[0].text).toBe("transcrição privada");
+  expect(replies.find(r => r.id === 2).error.code).toBe(-32602);
+  expect(voiceTurn).toHaveBeenCalledOnce();
+  expect(run).not.toHaveBeenCalled();
+  expect(JSON.stringify(control.history())).not.toMatch(/123456|privada/);
+});

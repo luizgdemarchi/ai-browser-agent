@@ -1,9 +1,11 @@
+import { PassThrough } from "node:stream";
+import { EventEmitter } from "node:events";
 import { execFile, execFileSync, type ExecFileOptions } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, it, vi } from "vitest";
 // @ts-expect-error Tray modules ship as CommonJS in Electron.
-import { listen, script } from "../../desktop/voice.cjs";
+import { listen, script, streamVoice } from "../../desktop/voice.cjs";
 // @ts-expect-error Test the actual list passed by the tray.
 import { phrases } from "../../desktop/commands.cjs";
 
@@ -105,3 +107,61 @@ if ($null -ne $engine) {
   });
   expect(result.trim().split(/\s+/)).toEqual(["unclear", "unclear", "1", "unclear"]);
 }, 20000);
+
+it("reuses one recognizer across silence and commands and stops before accepting more", async () => {
+  const controller = new AbortController();
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const child = Object.assign(new EventEmitter(), { stdin, stdout, kill: vi.fn() });
+  const launch = vi.fn(() => child);
+  const onReady = vi.fn();
+  const onCommand = vi.fn((phrase: string) => {
+    if (phrase === "Parar tudo") controller.abort();
+  });
+  const session = streamVoice({ signal: controller.signal, phrases, onReady, onCommand }, { ...windows, launch });
+  stdout.write("ready\r\nidle\r\nready\r\n1\r\nready\r\n0\r\n2\r\n");
+  await session;
+  expect(launch).toHaveBeenCalledOnce();
+  expect(onReady).toHaveBeenCalledTimes(3);
+  expect(onCommand.mock.calls).toEqual([["Diagnóstico"], ["Parar tudo"]]);
+  expect(stdin.read().toString()).toBe("next\nnext\n");
+  expect(child.kill).toHaveBeenCalled();
+});
+
+// @ts-expect-error Native tray module.
+import { createChat } from "../../desktop/voice-chat.cjs";
+
+it("binds a conversation to one connection, matches replies and releases pending calls", async () => {
+  const session = new AbortController();
+  const connected = vi.fn();
+  const chat = createChat({ signal: session.signal, connected, allowed: () => true, cancel: () => session.abort() });
+  const owner = {};
+  const exchange = (args: object = {}, who = owner) => chat.exchange({ code: chat.code, ...args }, who, new AbortController().signal);
+  expect(exchange({ code: "wrong" }).error).toBe("VOICE_OFF");
+  expect(connected).not.toHaveBeenCalled();
+  const first = exchange();
+  expect(exchange({}, {}).error).toBe("VOICE_OFF");
+  const response = chat.ask("Abra o navegador");
+  expect(JSON.parse((await first).notes[0])).toEqual({ turn: 1, transcript: "Abra o navegador" });
+  expect(exchange({ turn: 2, reply: "fora de ordem" }).error).toBe("VOICE_OFF");
+  const next = exchange({ turn: 1, reply: "Aberto" });
+  expect(await response).toBe("Aberto");
+  chat.disconnect(owner);
+  expect((await next).error).toBe("VOICE_OFF");
+  expect(connected).toHaveBeenCalledOnce();
+});
+
+it("decodes dictated text and transmits speech as data only", async () => {
+  const session = new AbortController();
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const child = Object.assign(new EventEmitter(), { stdin, stdout, kill: vi.fn() });
+  const onCommand = vi.fn(() => "Já abri.");
+  const text = "Abra a página";
+  const pending = streamVoice({ signal: session.signal, phrases, dictation: true, onCommand,
+    onReady: () => session.abort() }, { ...windows, launch: () => child });
+  stdout.write("text:" + Buffer.from(text).toString("base64") + "\nready\n");
+  await pending;
+  expect(onCommand).toHaveBeenCalledWith(text);
+  expect(stdin.read().toString()).toBe("say:" + Buffer.from("Já abri.").toString("base64") + "\n");
+});

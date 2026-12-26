@@ -98,3 +98,97 @@ async function listen({ signal, phrases }, {
 }
 
 module.exports = { listen, script };
+
+// Keep the engine warm. Wait for the tray before listening again so a
+// confirmation dialog cannot accumulate a queue of spoken actions.
+const liveScript = script + String.raw`
+$engine = New-VoiceEngine
+if ($null -eq $engine) { [Console]::WriteLine('language'); exit }
+try {
+    $chat = $env:PATA_CHAT -eq '1'
+    if ($chat) {
+        try { $engine.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new()) }
+        catch { [Console]::WriteLine('dictation'); exit }
+    } else { $engine.LoadGrammar((New-VoiceGrammar)) }
+    $engine.BabbleTimeout = [TimeSpan]::FromSeconds(4)
+    $engine.SetInputToDefaultAudioDevice()
+    do {
+        [Console]::WriteLine('ready')
+        $result = $engine.Recognize([TimeSpan]::FromSeconds(6))
+        if ($null -eq $result) { [Console]::WriteLine('idle') }
+        elseif ($chat -and $result.Confidence -ge 0.80 -and $result.Text.Length -le 1000) {
+            [Console]::WriteLine('text:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($result.Text)))
+        }
+        elseif ($chat) { [Console]::WriteLine('unclear') }
+        else { [Console]::WriteLine([string](Get-VoiceChoice $result)) }
+        $next = [Console]::ReadLine()
+        if ($next -like 'say:*') {
+            try {
+                $speaker = [System.Speech.Synthesis.SpeechSynthesizer]::new()
+                $speaker.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::NotSet, [System.Speech.Synthesis.VoiceAge]::NotSet, 0, [Globalization.CultureInfo]::GetCultureInfo('pt-BR'))
+                $speaker.Speak([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($next.Substring(4))))
+            } catch { [Console]::WriteLine('silent') }
+            finally { if ($speaker) { $speaker.Dispose() } }
+            $next = 'next'
+        }
+    } while ($next -eq 'next')
+} catch { [Console]::WriteLine('microphone') }
+finally { $engine.Dispose() }
+`;
+
+async function streamVoice({ signal, phrases, onReady, onCommand, dictation = false, onSilent }, {
+  platform = process.platform, systemRoot = process.env.SystemRoot, launch = require("node:child_process").spawn,
+} = {}) {
+  if (signal.aborted) return;
+  if (listening || platform !== "win32" || !/^[a-z]:\\/i.test(systemRoot)) throw Error(unavailable);
+  const cwd = win32.join(systemRoot, "System32");
+  const child = launch(win32.join(cwd, "WindowsPowerShell", "v1.0", "powershell.exe"),
+    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", liveScript], {
+      cwd, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
+      env: { ...process.env, PATA_CHAT: dictation ? "1" : "0", PATA_VOICE_PHRASES: JSON.stringify(phrases) },
+    });
+  listening = true;
+  const lines = require("node:readline").createInterface({ input: child.stdout, crlfDelay: Infinity });
+  const close = () => { lines.close(); child.kill(); };
+  child.on("error", close);
+  child.stdin.on("error", close);
+  signal.addEventListener("abort", close, { once: true });
+  let timer;
+  const watch = () => { clearTimeout(timer); timer = setTimeout(close, 15000); };
+  try {
+    watch();
+    for await (const line of lines) {
+      if (signal.aborted) return;
+      clearTimeout(timer);
+      if (line === "ready") { onReady(); watch(); continue; }
+      if (line === "silent") { onSilent?.(); watch(); continue; }
+      if (line === "dictation") throw Error("O reconhecedor pt-BR do Windows não oferece ditado livre.");
+      if (line === "language") throw Error("O Windows não tem um reconhecedor de voz local em português do Brasil (pt-BR).");
+      if (line === "microphone") throw Error("Microfone indisponível. Verifique o dispositivo e a permissão no Windows.");
+      let spoken;
+      if (dictation && /^text:[a-zA-Z0-9+/]{1,5400}={0,2}$/.test(line)) {
+        const text = Buffer.from(line.slice(5), "base64").toString("utf8").trim();
+        spoken = await onCommand(text && text.length <= 1000 && !/[\p{C}]/u.test(text) ? text : null);
+      } else if (line === "unclear") await onCommand(null);
+      else if (line !== "idle") {
+        if (dictation || !/^(0|[1-9]\d?)$/.test(line) || Number(line) >= phrases.length) throw Error(unavailable);
+        await onCommand(phrases[Number(line)]);
+      }
+      if (signal.aborted) return;
+      if (typeof spoken === "string" && spoken) {
+        child.stdin.write("say:" + Buffer.from(spoken.slice(0, 400)).toString("base64") + "\n");
+        timer = setTimeout(close, 90000);
+      } else {
+        child.stdin.write("next\n");
+        watch();
+      }
+    }
+    if (!signal.aborted) throw Error(unavailable);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", close);
+    close();
+    listening = false;
+  }
+}
+module.exports.streamVoice = streamVoice;

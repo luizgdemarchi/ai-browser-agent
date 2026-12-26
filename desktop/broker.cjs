@@ -67,24 +67,34 @@ function broker({ root, connect, autoLocal = false, changed = () => {}, now = Da
   function session(socket, key) {
     if (clients.size >= 12 || !channelAllowed(modeOf(hooks), key)) return socket.destroy();
     const computer = connect(key);
+    const identity = {};
+    let voiceRequest;
     const client = { key, close() {
       if (!clients.delete(client)) return;
       computer.close();
       socket.destroy();
+      voiceRequest?.controller.abort();
+      hooks.disconnected?.(identity);
     } };
     clients.add(client);
     for (const event of ["error", "close"]) socket.on(event, client.close);
     socket.once("end", client.close);
     // Opaque identity for a single authenticated connection, never a shared channel key.
-    const identity = {};
     const waiting = new Set();
     let queue = Promise.resolve();
     const current = mode => clients.has(client) && !socket.destroyed && mode === modeOf(hooks) && allowed(key);
     const send = message => write(socket, { jsonrpc: "2.0", ...message });
     const deny = (id, mode) => send({ id, error: { code: -32001, message: denials[allowed(key) ? mode : "paused"] ?? denials.paused } });
 
-    async function execute(call, mode) {
+    async function execute(call, mode, id) {
       const { name, args } = call;
+      if (name === "voice_turn") {
+        if (key !== "local/desktop" || mode !== "free" || !hooks.voiceTurn) return;
+        const controller = new AbortController();
+        voiceRequest = { id, controller };
+        try { return await hooks.voiceTurn(args, identity, controller.signal); }
+        finally { voiceRequest = undefined; }
+      }
       let window;
       if (mode === "protected") {
         try { window = await hooks.authorize?.(call, key, identity); } catch {}
@@ -111,7 +121,7 @@ function broker({ root, connect, autoLocal = false, changed = () => {}, now = Da
     }
     async function handle(id, call, mode) {
       if (!waiting.delete(id) || !clients.has(client)) return;
-      const reply = current(mode) ? await execute(call, mode) : undefined;
+      const reply = current(mode) ? await execute(call, mode, id) : undefined;
       if (!clients.has(client)) return;
       // A pause or a change of mode while the action ran discards its result.
       if (!reply || !current(mode)) {
@@ -123,7 +133,10 @@ function broker({ root, connect, autoLocal = false, changed = () => {}, now = Da
     async function receive({ id, method, params }) {
       if (typeof method !== "string" || (id !== undefined && typeof id !== "string" && !Number.isSafeInteger(id))) return client.close();
       if (id === undefined) {
-        if (method === "notifications/cancelled") waiting.delete(params?.requestId);
+        if (method === "notifications/cancelled") {
+          waiting.delete(params?.requestId);
+          if (voiceRequest && voiceRequest.id === params?.requestId) voiceRequest.controller.abort();
+        }
         return;
       }
       const mode = modeOf(hooks);
@@ -133,7 +146,7 @@ function broker({ root, connect, autoLocal = false, changed = () => {}, now = Da
         protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
         capabilities: { tools: {} }, instructions,
         serverInfo: { name: "pata-desktop", title: "pata-desktop", version: require("./package.json").version } } });
-      if (method === "tools/list") return send({ id, result: { tools } });
+      if (method === "tools/list") return send({ id, result: { tools: key === "local/desktop" ? tools : tools.filter(t => t.name !== "voice_turn") } });
       if (method !== "tools/call") return send({ id, error: { code: -32601, message: "Método não disponível." } });
       const name = params?.name, args = params?.arguments ?? {};
       const reason = validate(name, args);
