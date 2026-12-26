@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="pt-BR" data-temas="claro escuro" data-tema="escuro" data-conceito="a">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<title>Prancha · Pata · Toca</title>
+
+
+<style data-quadro>
+/* Quadro do ratelier: só o painel de revisão. Tema claro fixo, pilha do sistema (design 2). */
+:root {
+  --rq-mesa: #E9EAEC;
+  --rq-listra: #F7F7F5;
+  --rq-grafite: #1D1F22;
+  --rq-pelo: #5A5E65;
+  --rq-mel: #C98A16;
+  --rq-alerta: #B42318;
+  --rq-fonte: system-ui, "Segoe UI", Roboto, sans-serif;
+  --rq-painel-h: 0px;
+}
+[data-painel] {
+  position: fixed; z-index: 50; box-sizing: border-box;
+  left: 0; right: 0; bottom: 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;
+  padding: 8px 16px;
+  background: var(--rq-grafite); color: var(--rq-listra);
+  font: 400 14px/1.4 var(--rq-fonte);
+}
+[data-painel] .grupo { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+[data-painel] .grupo[hidden] { display: none; }
+[data-painel] .rotulo { font-weight: 600; }
+[data-painel] .botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-painel] button {
+  box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 8px 16px;
+  border: 1px solid var(--rq-listra); border-radius: 999px;
+  background: transparent; color: var(--rq-listra);
+  font: 400 14px/1.2 var(--rq-fonte); cursor: pointer;
+  transition: background-color 150ms, color 150ms, border-color 150ms;
+}
+[data-painel] button:hover { background: var(--rq-pelo); }
+[data-painel] button[aria-pressed="true"] { background: var(--rq-mel); border-color: var(--rq-mel); color: var(--rq-grafite); font-weight: 600; }
+/* O painel é grafite: o anel é claro para aparecer; fora do painel o foco é grafite. */
+[data-painel] button:focus-visible { outline: 3px solid var(--rq-listra); outline-offset: 2px; }
+@media (min-width: 600px) {
+  [data-painel] { left: auto; right: 16px; bottom: 16px; max-width: calc(100% - 32px); border-radius: 8px; padding: 8px 12px; box-shadow: 0 0 0 1px var(--rq-listra); }
+}
+@media (prefers-reduced-motion: reduce) { [data-painel] button { transition: none; } }
+</style>
+
+
+<style data-conceito="a" data-nome="Toca" data-recomendado>
+html[data-conceito="a"] {
+  --cor-fundo: #FFF8F0; --cor-superficie-1: #F2EAE1; --cor-superficie-2: #E7DBD0;
+  --cor-texto: #171614; --cor-texto-suave: #504640; --cor-borda: #80746B;
+  --cor-acao: #A62D09; --cor-acao-texto: #FFF8F0;
+  --cor-marca: #A62D09; --cor-marca-suave: #FFDCCF;
+  --cor-foco: #1F4FBF; --cor-sucesso: #1E6B3A; --cor-erro: #B3261E; --cor-aviso: #86550A;
+  --sombra-1: 0 1px 2px rgb(28 36 32 / 0.12); --sombra-2: 0 4px 12px rgb(28 36 32 / 0.14); --sombra-3: 0 12px 32px rgb(28 36 32 / 0.18);
+  --laranja:#FF572D;--tinta:#171614;--papel:#FFF8F0;--tipo-familia-titulo: Barlow,system-ui, "Segoe UI", Roboto, sans-serif;
+  --tipo-familia-texto: system-ui, "Segoe UI", Roboto, sans-serif;
+  --tipo-familia-dado: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  --tipo-tamanho-1: 12px; --tipo-tamanho-2: 14px; --tipo-tamanho-3: 16px; --tipo-tamanho-4: 20px;
+  --tipo-tamanho-5: clamp(24px, 4vw, 32px); --tipo-tamanho-6: clamp(32px, 6vw, 48px); --tipo-tamanho-7: clamp(40px, 8vw, 72px);
+  --tipo-peso-normal: 400; --tipo-peso-forte: 600; --tipo-altura-texto: 1.5; --tipo-altura-titulo: 1.15; --tipo-medida: 68ch;
+  --espaco-1: 4px; --espaco-2: 8px; --espaco-3: 12px; --espaco-4: 16px; --espaco-5: 24px;
+  --espaco-6: 32px; --espaco-7: 48px; --espaco-8: 64px; --espaco-9: 96px; --espaco-10: 128px;
+  --layout-largura-max: 1120px; --layout-largura-texto: 68ch; --layout-margem: 16px; --layout-ritmo-secao: 64px;
+  --raio-p: 4px; --raio-m: 8px; --raio-g: 16px; --raio-total: 999px; --borda-fina: 1px;
+  --motion-duracao-curta: 150ms; --motion-duracao-media: 250ms; --motion-duracao-longa: 300ms;
+  --motion-curva-saida: cubic-bezier(0.2, 0.7, 0.2, 1); --motion-curva-entrada-saida: cubic-bezier(0.6, 0, 0.3, 1);
+  --camada-base: 0; --camada-fixa: 10; --camada-menu: 20; --camada-modal: 30; --camada-aviso: 40;
+}
+html[data-conceito="a"][data-tema="escuro"] {
+  --cor-fundo: #201E1B; --cor-superficie-1: #2B2926; --cor-superficie-2: #41403A;
+  --cor-texto: #FFF8F0; --cor-texto-suave: #D7CFC7; --cor-borda: #9B938D;
+  --cor-acao: #FF572D; --cor-acao-texto: #171614;
+  --cor-marca: #FF956E; --cor-marca-suave: #503221;
+  --cor-foco: #8DB4FF; --cor-sucesso: #6FCF97; --cor-erro: #FF8A80; --cor-aviso: #F2B84B;
+  --sombra-1: 0 1px 2px rgb(0 0 0 / 0.5); --sombra-2: 0 4px 12px rgb(0 0 0 / 0.5); --sombra-3: 0 12px 32px rgb(0 0 0 / 0.55);
+}
+</style>
+
+<style>
+/* Layout da prancha: só var(--...) da marca. */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: auto; overflow-anchor: none; color-scheme: light; }
+html[data-tema="escuro"] { color-scheme: dark; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--cor-fundo); color: var(--cor-texto);
+  font: var(--tipo-peso-normal) var(--tipo-tamanho-3)/var(--tipo-altura-texto) var(--tipo-familia-texto);
+  padding-bottom: var(--rq-painel-h);
+}
+h1, h2 { font-family: var(--tipo-familia-titulo); line-height: var(--tipo-altura-titulo); font-weight: var(--tipo-peso-forte); margin: 0; overflow-wrap: anywhere; }
+p { margin: 0; }
+:focus-visible { outline: 2px solid var(--cor-foco); outline-offset: 2px; }
+
+/* Abertura: o conceito ativo em tamanho real, na primeira tela inteira. */
+[data-abertura] {
+  min-height: 100svh; display: grid; align-content: center;
+  padding: calc(var(--espaco-9) - var(--espaco-4)) var(--layout-margem) var(--espaco-8);
+  background: var(--cor-superficie-1); border-bottom: var(--borda-fina) solid var(--cor-borda);
+}
+[data-abertura] > * { max-width: var(--layout-largura-max); width: 100%; margin-inline: auto; }
+[data-abertura] h1 { font-size: var(--tipo-tamanho-6); }
+
+.prancha { display: block; }
+
+/* Índice: botão "Capítulos" numa barra no topo e folha abaixo de 960; fixo à esquerda a partir de 960. */
+.indice { position: fixed; z-index: var(--camada-fixa); top: 0; left: 0; right: 0; background: var(--cor-superficie-2); border-bottom: var(--borda-fina) solid var(--cor-borda); }
+.indice-botao {
+  display: inline-flex; min-width: 44px; align-items: center; min-height: 44px; margin: var(--espaco-2) var(--layout-margem);
+  padding: 0 var(--espaco-4); border: var(--borda-fina) solid var(--cor-borda); border-radius: var(--raio-total);
+  background: var(--cor-fundo); color: var(--cor-texto); font: inherit; cursor: pointer;
+}
+.indice-lista { display: none; list-style: none; margin: 0; padding: 0 var(--espaco-2) var(--espaco-2); max-height: calc(100svh - 60px - var(--rq-painel-h)); overflow: auto; border-top: var(--borda-fina) solid var(--cor-borda); background: var(--cor-superficie-2); }
+.indice[data-aberto] .indice-lista { display: block; }
+.indice-lista a { display: flex; align-items: center; gap: var(--espaco-3); min-height: 44px; padding: 0 var(--espaco-3); color: var(--cor-texto); text-decoration: none; border-radius: var(--raio-p); }
+.indice-lista a:hover { background: var(--cor-superficie-1); }
+.indice-lista a[aria-current="true"] { background: var(--cor-marca-suave); font-weight: var(--tipo-peso-forte); box-shadow: inset 3px 0 0 var(--cor-marca); }
+.indice-lista .num { font: var(--tipo-tamanho-2) var(--tipo-familia-dado); color: var(--cor-texto-suave); }
+
+.capitulos { min-width: 0; }
+.capitulo { padding: var(--layout-ritmo-secao) var(--layout-margem); border-bottom: var(--borda-fina) solid var(--cor-borda); }
+.capitulo > * { max-width: var(--layout-largura-max); margin-inline: auto; }
+.capitulo > h2 { font-size: var(--tipo-tamanho-5); max-width: var(--layout-largura-texto); margin-inline: 0; }
+.capitulo > .lead { margin-top: var(--espaco-3); margin-inline: 0; max-width: var(--tipo-medida); color: var(--cor-texto-suave); font-size: var(--tipo-tamanho-4); }
+.espec-grade { display: flex; flex-wrap: wrap; gap: var(--espaco-4); margin-top: var(--espaco-6); margin-inline: 0; }
+.espec { flex: 1 1 240px; min-width: 0; padding: var(--espaco-4); background: var(--cor-superficie-1); border: var(--borda-fina) solid var(--cor-borda); border-radius: var(--raio-m); display: flex; flex-direction: column; gap: var(--espaco-3); }
+.espec > .amostras { display: flex; flex-wrap: wrap; gap: var(--espaco-3); }
+.token { margin: 0; font: var(--tipo-tamanho-2)/1.4 var(--tipo-familia-dado); color: var(--cor-texto-suave); overflow-wrap: anywhere; }
+.nao-faca { margin-top: var(--espaco-5); margin-inline: 0; padding: var(--espaco-3) var(--espaco-4); border-radius: var(--raio-m); background: var(--cor-superficie-2); max-width: var(--tipo-medida); }
+.nao-faca s { text-decoration-thickness: 1px; }
+[data-contraste] { margin: 0; font: var(--tipo-tamanho-2)/1.4 var(--tipo-familia-dado); overflow-wrap: anywhere; }
+
+.cor-amostra { width: 56px; height: 56px; border-radius: var(--raio-m); border: var(--borda-fina) solid var(--cor-borda); }
+.cor-amostra[data-t="fundo"] { background: var(--cor-fundo); }
+.cor-amostra[data-t="texto"] { background: var(--cor-texto); }
+.cor-amostra[data-t="acao"] { background: var(--cor-acao); }
+.cor-amostra[data-t="marca"] { background: var(--cor-marca-suave); }
+.passo-espaco { height: var(--espaco-4); width: var(--espaco-7); background: var(--cor-marca); border-radius: var(--raio-p); }
+.forma-exemplo { height: 64px; background: var(--cor-superficie-2); border: var(--borda-fina) solid var(--cor-borda); border-radius: var(--raio-m); box-shadow: var(--sombra-2); }
+
+/* Componentes e estados (D7): todo estado também por atributo, para forçar no modo estados. */
+.estados-linha { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--espaco-4); }
+.botao {
+  display: inline-flex; align-items: center; justify-content: center; max-width: 100%; min-height: 44px; min-width: 44px;
+  padding: var(--espaco-2) var(--espaco-5); border: var(--borda-fina) solid var(--cor-acao); border-radius: var(--raio-m);
+  background: var(--cor-acao); color: var(--cor-acao-texto); font: var(--tipo-peso-forte) var(--tipo-tamanho-3)/1.25 var(--tipo-familia-texto); cursor: pointer; text-align: center;
+}
+.botao:hover, .botao[data-estado="hover"] { background: var(--cor-texto); border-color: var(--cor-texto); color: var(--cor-fundo); }
+.botao:focus-visible, .botao[data-estado="foco"] { outline: 3px solid var(--cor-foco); outline-offset: 3px; }
+.botao:active, .botao[data-estado="ativo"] { background: var(--cor-marca-suave); border-color: var(--cor-acao); color: var(--cor-texto); }
+.botao:disabled, .botao[data-estado="desabilitado"] { background: var(--cor-superficie-2); border-color: var(--cor-borda); color: var(--cor-texto-suave); cursor: not-allowed; }
+.estado-par { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--espaco-3); max-width: 100%; }
+.legenda-estado { font: var(--tipo-tamanho-1)/1.3 var(--tipo-familia-dado); color: var(--cor-texto-suave); }
+
+@media (min-width: 600px) { .capitulo { padding-inline: var(--espaco-6); } [data-abertura] { padding-inline: var(--espaco-6); } }
+@media (min-width: 960px) {
+  .prancha { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
+  .indice { position: sticky; top: 0; left: auto; right: auto; height: 100svh; overflow: auto; border-bottom: 0; border-right: var(--borda-fina) solid var(--cor-borda); }
+  .indice-botao { display: none; }
+  .indice-lista { display: block; max-height: none; border-top: 0; padding: var(--espaco-5) var(--espaco-2); background: transparent; }
+  [data-abertura] { padding-top: var(--espaco-9); padding-inline: var(--espaco-9); }
+  .capitulo { padding-inline: var(--espaco-8); }
+}
+/* Sem transição de cor no conteúdo da marca: trocar tema ou conceito é imediato. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+</style>
+<style>
+@font-face{font-family:Barlow;src:url(fontes/BarlowCondensed-Bold.woff2);font-weight:700}
+.dupla{display:grid;align-items:center;gap:var(--espaco-7);grid-template-columns:1.25fr 1fr}
+.dupla>*{min-width:0}
+.cartaz,.voz{padding:var(--espaco-6);border-radius:var(--raio-g)}
+.cartaz{background:var(--laranja);display:grid;place-items:center;min-height:clamp(145px,23vw,310px)}
+img{max-width:100%;height:auto}
+.voz{background:var(--cor-fundo);box-shadow:var(--sombra-3)}
+.fila,.fila div,.voz h1,.voz button{display:flex;align-items:center;gap:var(--espaco-3);flex-wrap:wrap}
+.fila{gap:var(--espaco-4);margin-block:var(--espaco-4)}
+svg{vertical-align:middle}
+hr{margin-block:var(--espaco-5);border:0;border-top:var(--borda-fina) solid var(--cor-borda)}
+.voz button{justify-content:center;width:100%;margin-top:var(--espaco-6)}
+.dupla p{margin-block:var(--espaco-4)}
+.demo:hover svg,.demo:focus-visible svg{transform:translateY(-3px)}
+.demo svg{transition:transform var(--motion-duracao-media)}
+@media(max-width:800px){.dupla{grid-template-columns:100%;gap:var(--espaco-5)}.voz,.cartaz{padding:var(--espaco-4)}}
+</style></head>
+<body>
+
+
+<section data-abertura data-conceito="a" aria-label="Abertura do conceito">
+  <div class="dupla"><div><div class="cartaz"><img width="390" src="logo/principal.svg" alt="Pata"></div><p>TOCA　 /　 Ícones do aplicativo</p><div class="fila"><img width="96" src="logo/app.svg" alt="Pata"><img width="64" src="logo/app.svg" alt="Pata"><img width="40" src="logo/app.svg" alt="Pata"><img width="24" src="logo/app.svg" alt="Pata"></div><hr><div class="fila"><svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><path d="M14 13h2v7h-2zm4 0h2v7h-2z"/></g></svg>
+ Pausado　<svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><circle cx="17" cy="16.5" r="3.5"/></g></svg>
+ Liberado</div></div><div><div class="voz"><div class="fila"><img width="36" src="logo/app.svg" alt="Pata"> Pata · Voz ao vivo</div><hr><h1><svg width="32" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Ouvindo</h1><p>Abrir calculadora</p><strong>Abertura solicitada.</strong><button class="botao" data-estado="padrao"><svg width="18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h14v14H5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Parar tudo</button></div><p>Simulação · Microfone desligado</p><div class="fila"><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Ouvir</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 3l16 9-7 1 4 7-3 1-4-7-5 5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Executar</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6M19 6q6 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Falar</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 5v5h5M12 7v5l4 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Histórico</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h14v14H5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Parar</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4ZM8 9h8M8 13h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Conversa</div></div></div></div>
+</section>
+
+<div class="prancha">
+  <nav class="indice" aria-label="Capítulos">
+    <button type="button" class="indice-botao" aria-expanded="false" aria-controls="indice-lista">Capítulos</button>
+    <ol class="indice-lista" id="indice-lista" style="list-style:none">
+        <li><a href="#capa"><span class="num">00</span> Capa</a></li>
+        <li><a href="#marca"><span class="num">01</span> Marca</a></li>
+        <li><a href="#logo"><span class="num">02</span> Logo</a></li>
+        <li><a href="#cor"><span class="num">03</span> Cor</a></li>
+        <li><a href="#tipografia"><span class="num">04</span> Tipografia</a></li>
+        <li><a href="#espaco"><span class="num">05</span> Espaço</a></li>
+        <li><a href="#forma"><span class="num">06</span> Forma</a></li>
+        <li><a href="#imagem"><span class="num">07</span> Imagem</a></li>
+        <li><a href="#icones"><span class="num">08</span> Ícones</a></li>
+        <li><a href="#componentes"><span class="num">09</span> Componentes</a></li>
+        <li><a href="#motion"><span class="num">10</span> Motion</a></li>
+        <li><a href="#padroes"><span class="num">11</span> Padrões</a></li>
+        <li><a href="#templates"><span class="num">12</span> Templates</a></li>
+        <li><a href="#regras"><span class="num">13</span> Regras</a></li>
+        <li><a href="#historico"><span class="num">14</span> Histórico</a></li>
+    </ol>
+  </nav>
+
+  <main class="capitulos">
+
+  <section data-capitulo="capa" id="capa" class="capitulo" aria-labelledby="t-capa">
+    <h2 id="t-capa">Você decide quando parar</h2><p class="lead">Controle local em tema claro ou escuro. O texto exige contraste mínimo de 4,5 para 1.</p><div class="espec-grade"><div class="espec"><button class="botao" data-estado="padrao"><svg width="18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h14v14H5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Parar tudo</button><p class="token"><span data-token="--cor-acao"></span></p></div></div><p class="nao-faca">Evite <s>Esconder a parada em um submenu</s></p></section>
+
+  <section data-capitulo="marca" id="marca" class="capitulo" aria-labelledby="t-marca">
+    <h2 id="t-marca">O Pata diz o que está fazendo</h2><p class="lead">Dê o estado primeiro e indique o próximo passo.</p><div class="espec-grade"><div class="espec">Ouvindo · Diga um comando.<p class="token"><span data-token="--tipo-familia-texto"></span></p></div></div><p class="nao-faca">Evite <s>Processamento em andamento</s></p></section>
+
+  <section data-capitulo="logo" id="logo" class="capitulo" aria-labelledby="t-logo">
+    <h2 id="t-logo">O focinho aponta para baixo</h2><p class="lead">Reserve uma orelha de espaço ao redor. Use a assinatura a partir de 120 px e a versão de bandeja entre 16 e 24 px.</p><div class="espec-grade"><div class="espec"><div style="padding:24px;background:var(--papel)"><img width="200" src="logo/principal.svg" alt="Pata"></div><div style="padding:24px;background:var(--tinta)"><img width="200" src="logo/fundo-escuro.svg" alt="Pata"></div><div class="fila"><svg width="120" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298 120"><g fill="currentColor"><path fill-rule="evenodd" d="M12 51Q-1 28 14 19Q24 13 38 23Q60 13 82 23Q96 13 106 19Q121 28 108 51L115 68L91 84L73 99Q60 107 47 99L29 84L5 68ZM13 60Q22 32 49 26L35 46L48 74L37 66L21 70L27 61ZM107 60Q98 32 71 26L85 46L72 74L83 66L99 70L93 61ZM60 25L68 57L66 65L76 86Q60 104 44 86L54 65L52 57ZM36 48L49 53Q42 62 36 48M84 48L71 53Q78 62 84 48M50 80Q60 76 70 80L65 87Q60 92 55 87Z"/><path fill-rule="evenodd" transform="translate(136 26) skewX(-12)" d="M0 70V0H23Q41 0 41 21T23 43H15V70ZM15 12V31H21Q27 31 27 21T21 12ZM37 70L50 0H70L82 70H67L65 58H54L52 70ZM55 46H64L60 17ZM78 0H119V13H106V70H91V13H78ZM112 70L125 0H145L157 70H142L140 58H129L127 70ZM130 46H139L135 17Z"/></g></svg>
+<img width="48" src="logo/simbolo.svg" alt="Pata"></div><p class="token"><span data-token="--tinta"></span></p></div></div><p class="nao-faca">Evite <s>Esticar o símbolo</s></p></section>
+
+  <section data-capitulo="cor" id="cor" class="capitulo" aria-labelledby="t-cor">
+    <h2 id="t-cor">O laranja destaca a parada</h2><p class="lead">Na interface, reserve a cor de ação para o comando principal. A barra mostra a proporção sugerida de fundo, superfície, texto e ação.</p><div class="espec-grade"><div class="espec"><div style="display:flex;height:32px"><span style="flex:60;background:var(--cor-fundo)"></span><span style="flex:22;background:var(--cor-superficie-2)"></span><span style="flex:12;background:var(--cor-texto)"></span><span style="flex:6;background:var(--cor-acao)"></span></div><p>texto / fundo · <span data-contraste="--cor-texto --cor-fundo"></span></p><p>texto / superficie-1 · <span data-contraste="--cor-texto --cor-superficie-1"></span></p><p>texto / superficie-2 · <span data-contraste="--cor-texto --cor-superficie-2"></span></p><p>texto-suave / fundo · <span data-contraste="--cor-texto-suave --cor-fundo"></span></p><p>erro / fundo · <span data-contraste="--cor-erro --cor-fundo"></span></p><p>marca / fundo · <span data-contraste="--cor-marca --cor-fundo"></span></p><p>sucesso / fundo · <span data-contraste="--cor-sucesso --cor-fundo"></span></p><p>aviso / fundo · <span data-contraste="--cor-aviso --cor-fundo"></span></p><p>acao-texto / acao · <span data-contraste="--cor-acao-texto --cor-acao"></span></p><p class="token"><span data-token="--cor-marca"></span></p></div></div><p class="nao-faca">Evite <s>Texto branco no laranja vivo</s></p></section>
+
+  <section data-capitulo="tipografia" id="tipografia" class="capitulo" aria-labelledby="t-tipografia">
+    <h2 id="t-tipografia">A voz aparece em destaque</h2><p class="lead">Barlow Condensed nos estados. A fonte do sistema mantém os pedidos legíveis.</p><div class="espec-grade"><div class="espec"><h2>Ouvindo</h2>Abrir bloco de notas<br><code>08:24</code><p class="token"><span data-token="--tipo-familia-titulo"></span></p></div></div><p class="nao-faca">Evite <s>PEDIDOS INTEIROS EM CAIXA ALTA</s></p></section>
+
+  <section data-capitulo="espaco" id="espaco" class="capitulo" aria-labelledby="t-espaco">
+    <h2 id="t-espaco">O ícone acompanha o texto</h2><p class="lead">Grade de 4 px, margens de 16 px e duas colunas que viram uma em telas estreitas.</p><div class="espec-grade"><div class="espec"><div class="fila"><svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><path d="M14 13h2v7h-2zm4 0h2v7h-2z"/></g></svg>
+ Pausado　<svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><circle cx="17" cy="16.5" r="3.5"/></g></svg>
+ Liberado</div><p class="token"><span data-token="--espaco-4"></span></p></div></div><p class="nao-faca">Evite <s>Separar o estado do símbolo</s></p></section>
+
+  <section data-capitulo="forma" id="forma" class="capitulo" aria-labelledby="t-forma">
+    <h2 id="t-forma">O painel flutua sobre o trabalho</h2><p class="lead">Contorno fino e cantos de 16 px na janela. Reserve a sombra mais forte para a voz.</p><div class="espec-grade"><div class="espec"><div class="fila"><div style="padding:12px;border-radius:var(--raio-p);box-shadow:var(--sombra-1)">Comando</div><div style="padding:12px;border-radius:var(--raio-m);box-shadow:var(--sombra-2)">Menu</div><div style="padding:12px;border-radius:var(--raio-g);box-shadow:var(--sombra-3)">Voz</div></div><p class="token"><span data-token="--raio-g"></span></p></div></div><p class="nao-faca">Evite <s>Sombra no pictograma</s></p></section>
+
+  <section data-capitulo="imagem" id="imagem" class="capitulo" aria-labelledby="t-imagem">
+    <h2 id="t-imagem">As faixas formam a máscara</h2><p class="lead">O recorte do focinho basta como elemento gráfico. Mantenha o fundo liso.</p><div class="espec-grade"><div class="espec"><img width="128" src="logo/app.svg" alt="Pata"><p class="token"><span data-token="--laranja"></span></p></div></div><p class="nao-faca">Evite <s>Fotografia sob o símbolo</s></p></section>
+
+  <section data-capitulo="icones" id="icones" class="capitulo" aria-labelledby="t-icones">
+    <h2 id="t-icones">Duas barras indicam pausa</h2><p class="lead">Aplicativo, instalador e plugin compartilham a marca. A bandeja usa o texugo compacto e o painel usa traços de 2 px.</p><div class="espec-grade"><div class="espec"><div class="fila"><img width="128" src="logo/app.svg" alt="Pata"><img width="64" src="logo/app.svg" alt="Pata"><img width="32" src="logo/app.svg" alt="Pata"></div><div class="fila"><svg width="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><path d="M14 13h2v7h-2zm4 0h2v7h-2z"/></g></svg>
+<svg width="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><circle cx="17" cy="16.5" r="3.5"/></g></svg>
+16 px</div><div class="fila"><svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><path d="M14 13h2v7h-2zm4 0h2v7h-2z"/></g></svg>
+<svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><circle cx="17" cy="16.5" r="3.5"/></g></svg>
+20 px</div><div class="fila"><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><path d="M14 13h2v7h-2zm4 0h2v7h-2z"/></g></svg>
+<svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><circle cx="17" cy="16.5" r="3.5"/></g></svg>
+24 px</div><div class="fila"><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Ouvir</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 3l16 9-7 1 4 7-3 1-4-7-5 5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Executar</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6M19 6q6 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Falar</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 5v5h5M12 7v5l4 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Histórico</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h14v14H5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Parar</div><div><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4ZM8 9h8M8 13h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Conversa</div></div><p class="token"><span data-token="--borda-fina"></span></p></div></div><p class="nao-faca">Evite <s>Depender só de verde e vermelho</s></p></section>
+
+  <section data-capitulo="componentes" id="componentes" class="capitulo" aria-labelledby="t-componentes">
+    <h2 id="t-componentes">A parada fica ao alcance</h2><p class="lead">Use o controle de estados para comparar foco, toque e indisponibilidade.</p><div class="espec-grade"><div class="espec"><button class="botao" data-estado="padrao"><svg width="18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h14v14H5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Parar tudo</button><p>Sem pedidos</p><p>Agente trabalhando…</p><p>Microfone indisponível</p><p>Agente conectado</p><p class="token"><span data-token="--cor-foco"></span></p></div></div><p class="nao-faca">Evite <s>Botão sem nome</s></p></section>
+
+  <section data-capitulo="motion" id="motion" class="capitulo" aria-labelledby="t-motion">
+    <h2 id="t-motion">O microfone sobe ao receber foco</h2><p class="lead">Passe o mouse ou use Tab. Com movimento reduzido a mudança é imediata.</p><div class="espec-grade"><div class="espec"><button class="botao demo"><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Ouvir</button><p class="token"><span data-token="--motion-duracao-media"></span></p></div></div><p class="nao-faca">Evite <s>Piscar continuamente</s></p></section>
+
+  <section data-capitulo="padroes" id="padroes" class="capitulo" aria-labelledby="t-padroes">
+    <h2 id="t-padroes">O estado precede o pedido</h2><p class="lead">Na bandeja, confira o acesso. No painel, acompanhe a resposta.</p><div class="espec-grade"><div class="espec"><div class="fila"><svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><path d="M14 13h2v7h-2zm4 0h2v7h-2z"/></g></svg>
+ Pausado　<svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><circle cx="17" cy="16.5" r="3.5"/></g></svg>
+ Liberado</div><div class="fila"><svg width="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 3l16 9-7 1 4 7-3 1-4-7-5 5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Executando…</div><p class="token"><span data-token="--espaco-3"></span></p></div></div><p class="nao-faca">Evite <s>Ativo</s></p></section>
+
+  <section data-capitulo="templates" id="templates" class="capitulo" aria-labelledby="t-templates">
+    <h2 id="t-templates">O pedido permanece visível</h2><p class="lead">Exemplo de um comando local com retorno na tela.</p><div class="espec-grade"><div class="espec"><div class="voz"><div class="fila"><img width="36" src="logo/app.svg" alt="Pata"> Pata · Voz ao vivo</div><hr><h2><svg width="32" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Ouvindo</h2><p>Abrir calculadora</p><strong>Abertura solicitada.</strong><button class="botao" data-estado="padrao"><svg width="18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h24v14H5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+ Parar tudo</button></div><p class="token"><span data-token="--sombra-3"></span></p></div></div><p class="nao-faca">Evite <s>Apagar a frase ao responder</s></p></section>
+
+  <section data-capitulo="regras" id="regras" class="capitulo" aria-labelledby="t-regras">
+    <h2 id="t-regras">A forma confirma o acesso</h2><p class="lead">Mostre a palavra junto à marca sempre que houver espaço.</p><div class="espec-grade"><div class="espec"><div class="fila"><svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><path d="M14 13h2v7h-2zm4 0h2v7h-2z"/></g></svg>
+ Pausado　<svg width="20" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g fill="currentColor"><path fill-rule="evenodd" d="M2 8Q-1 0 6 3Q10 2 14 3Q21 0 18 8L20 11H13V15L10 18L0 11ZM2 10L8 5L6 9L7 13ZM18 10L12 5L14 9L13 11ZM10 5L8 13H12Z"/><circle cx="17" cy="16.5" r="3.5"/></g></svg>
+ Liberado</div><p class="token"><span data-token="--cor-texto"></span></p></div></div><p class="nao-faca">Evite <s>●　●</s></p></section>
+
+  <section data-capitulo="historico" id="historico" class="capitulo" aria-labelledby="t-historico">
+    <h2 id="t-historico">Toca abre o histórico</h2><p class="lead">A máscara e o nome inclinado identificam esta família.</p><div class="espec-grade"><div class="espec">Primeiro projeto no histórico. Ainda não há com o que comparar.<p class="token"><span data-token="--papel"></span></p></div></div><p class="nao-faca">Evite <s>Copiar a paleta de outro produto</s></p></section>
+  </main>
+</div>
+
+
+<nav data-quadro data-painel aria-label="Revisão da prancha">
+  <div class="grupo" data-grupo="conceito" role="group" aria-labelledby="rq-conceito" hidden>
+    <span class="rotulo" id="rq-conceito">Conceito</span>
+    <span class="botoes"></span>
+  </div>
+  <div class="grupo" data-grupo="tema" hidden>
+    <button type="button" data-controle="tema" aria-label="Tema: claro. Alternar tema">Tema: claro</button>
+  </div>
+  <div class="grupo" data-grupo="estados">
+    <button type="button" data-controle="estados" aria-pressed="false">Mostrar estados</button>
+  </div>
+</nav>
+
+<script>
+(() => {
+  const raiz = document.documentElement;
+  const $$ = (seletor, raiz = document) => Array.from(raiz.querySelectorAll(seletor));
+  const $ = (seletor, raiz = document) => raiz.querySelector(seletor);
+  const ORDEM = ['padrao', 'hover', 'foco', 'ativo', 'desabilitado', 'carregando', 'erro', 'sucesso', 'vazio'];
+
+  // Conceitos: os valores distintos de style[data-conceito]; o primeiro é a recomendação (★).
+  const estilos = $$('style[data-conceito]');
+  const conceitos = [...new Set(estilos.map((s) => s.dataset.conceito))];
+  const nomes = {};
+  estilos.forEach((s) => { nomes[s.dataset.conceito] = s.dataset.nome || s.dataset.conceito.toUpperCase(); });
+  const temas = (raiz.dataset.temas || '').split(/\s+/).filter(Boolean);
+  if (!conceitos.includes(raiz.dataset.conceito)) raiz.dataset.conceito = conceitos[0];
+  if (temas.length && !temas.includes(raiz.dataset.tema)) raiz.dataset.tema = temas[0];
+
+  // Painel: Conceito.
+  const grupoConceito = $('[data-grupo="conceito"]');
+  const botoesConceito = $('.botoes', grupoConceito);
+  if (conceitos.length > 1) {
+    conceitos.forEach((id, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.escolherConceito = id;
+      b.textContent = (i === 0 ? '★ ' : '') + id.toUpperCase();
+      b.title = nomes[id];
+      b.addEventListener('click', () => definirConceito(id));
+      botoesConceito.append(b);
+    });
+    grupoConceito.hidden = false;
+  }
+
+  // Painel: Tema.
+  const grupoTema = $('[data-grupo="tema"]');
+  const botaoTema = $('[data-controle="tema"]');
+  if (temas.length > 1) grupoTema.hidden = false;
+  botaoTema.addEventListener('click', () => {
+    const i = temas.indexOf(raiz.dataset.tema);
+    raiz.dataset.tema = temas[(i + 1) % temas.length];
+    atualizar();
+  });
+
+  // Painel: Mostrar estados.
+  const botaoEstados = $('[data-controle="estados"]');
+  botaoEstados.addEventListener('click', () => {
+    const ligar = !raiz.hasAttribute('data-mostrar-estados');
+    if (ligar) { raiz.setAttribute('data-mostrar-estados', ''); criarClones(); } else { raiz.removeAttribute('data-mostrar-estados'); removerClones(); }
+    botaoEstados.setAttribute('aria-pressed', String(ligar));
+  });
+
+  function definirConceito(id) {
+    const y = window.scrollY;
+    raiz.dataset.conceito = id;
+    atualizar();
+    void raiz.offsetHeight; // força o layout antes de devolver a rolagem
+    window.scrollTo(0, y);
+  }
+
+  function atualizar() {
+    const ativo = raiz.dataset.conceito;
+    $$('[data-abertura]').forEach((s) => { s.hidden = s.dataset.conceito !== ativo; });
+    $$('[data-escolher-conceito]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.escolherConceito === ativo)));
+    botaoTema.textContent = 'Tema: ' + raiz.dataset.tema;
+    botaoTema.setAttribute('aria-label', 'Tema: ' + raiz.dataset.tema + '. Alternar tema');
+    legendasDeToken();
+    medirContraste();
+  }
+
+  // Tema ou conceito trocado por atributo (checar, capturar, outro script) também atualiza a prancha.
+  new MutationObserver(() => atualizar()).observe(raiz, { attributes: true, attributeFilter: ['data-tema', 'data-conceito'] });
+
+  // Legenda de token: nome e valor do token ativo, ao pé de cada espécime (R31).
+  function legendasDeToken() {
+    const cs = getComputedStyle(raiz);
+    $$('[data-token]').forEach((el) => {
+      const nome = el.dataset.token;
+      el.textContent = nome + ' · ' + (cs.getPropertyValue(nome).trim() || '[FALTA: token]');
+    });
+  }
+
+  // Contraste ao vivo (WCAG): razão do primeiro token sobre o segundo, no tema e no conceito ativos.
+  const tela = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  function rgba(valor) {
+    tela.clearRect(0, 0, 1, 1);
+    tela.fillStyle = '#000';
+    tela.fillStyle = valor;
+    tela.fillRect(0, 0, 1, 1);
+    const pixel = Array.from(tela.getImageData(0, 0, 1, 1).data);
+    pixel[3] /= 255;
+    return pixel;
+  }
+  const lum = ([r, g, b]) => {
+    const canal = (valor) => {
+      const normalizado = valor / 255;
+      return normalizado <= 0.03928 ? normalizado / 12.92 : Math.pow((normalizado + 0.055) / 1.055, 2.4);
+    };
+    return [r, g, b].reduce((soma, valor, i) => soma + canal(valor) * [0.2126, 0.7152, 0.0722][i], 0);
+  };
+  function medirContraste() {
+    const cs = getComputedStyle(raiz);
+    $$('[data-contraste]').forEach((el) => {
+      const [a, b] = el.dataset.contraste.trim().split(/\s+/);
+      const va = cs.getPropertyValue(a).trim(), vb = cs.getPropertyValue(b).trim();
+      if (!va || !vb) { el.textContent = '[FALTA: token ' + (!va ? a : b) + ' para medir contraste]'; return; }
+      const fundo = rgba(vb);
+      const t = rgba(va);
+      const texto = t.slice(0, 3).map((c, i) => c * t[3] + fundo[i] * (1 - t[3]));
+      const l1 = lum(texto), l2 = lum(fundo);
+      const [claro, escuro] = [l1, l2].sort((x, y) => y - x);
+      const razao = (claro + 0.05) / (escuro + 0.05);
+      const r = (Math.floor(razao * 10) / 10).toFixed(1).replace('.', ',');
+      el.textContent = a + ' sobre ' + b + ': ' + r + ':1 · ' + (razao >= 4.5 ? 'AA' : 'abaixo de AA (mínimo 4,5:1)');
+    });
+  }
+
+  // Estados suportados: valores X de [data-estado="X"] nas folhas de estilo, na ordem do R24.
+  function estadosSuportados() {
+    const achados = new Set();
+    const visitar = (regras) => {
+      for (const r of regras) {
+        if (r.selectorText) for (const m of r.selectorText.matchAll(/\[data-estado=["']?([\w-]+)["']?\]/g)) achados.add(m[1]);
+        if (r.cssRules) visitar(r.cssRules);
+      }
+    };
+    for (const folha of document.styleSheets) { try { visitar(folha.cssRules); } catch (e) { /* folha de outra origem */ } }
+    achados.delete('padrao');
+    return [...ORDEM.filter((e) => achados.has(e)), ...[...achados].filter((e) => !ORDEM.includes(e))];
+  }
+  function criarClones() {
+    removerClones();
+    const capitulo = $('[data-capitulo="componentes"]');
+    if (!capitulo) return;
+    const estados = estadosSuportados();
+    $$('[data-estado="padrao"]', capitulo).forEach((original) => {
+      let ref = original;
+      estados.forEach((estado) => {
+        const par = document.createElement('span');
+        par.className = 'estado-par';
+        par.setAttribute('data-clone', '');
+        par.setAttribute('aria-hidden', 'true');
+        par.inert = true;
+        const copia = original.cloneNode(true);
+        copia.dataset.estado = estado;
+        [copia, ...$$('[id]', copia)].forEach((n) => n.removeAttribute('id'));
+        [copia, ...$$('*', copia)].forEach((n) => { n.setAttribute('tabindex', '-1'); });
+        copia.setAttribute('aria-hidden', 'true');
+        copia.inert = true;
+        const legenda = document.createElement('span');
+        legenda.className = 'legenda-estado';
+        legenda.textContent = estado;
+        par.append(copia, legenda);
+        ref.after(par);
+        ref = par;
+      });
+    });
+  }
+  function removerClones() { $$('[data-clone]').forEach((n) => n.remove()); }
+
+  // Índice: botão e folha no celular; scroll-spy com aria-current.
+  const indice = $('.indice');
+  const botaoIndice = $('.indice-botao', indice);
+  const fechar = (devolverFoco) => { indice.removeAttribute('data-aberto'); botaoIndice.setAttribute('aria-expanded', 'false'); if (devolverFoco) botaoIndice.focus(); };
+  botaoIndice.addEventListener('click', () => {
+    const abrir = !indice.hasAttribute('data-aberto');
+    if (abrir) { indice.setAttribute('data-aberto', ''); botaoIndice.setAttribute('aria-expanded', 'true'); } else fechar(false);
+  });
+  $$('.indice-lista a', indice).forEach((a) => a.addEventListener('click', () => fechar(false)));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && indice.hasAttribute('data-aberto')) fechar(true); });
+  const links = new Map($$('.indice-lista a', indice).map((a) => [a.hash.slice(1), a]));
+  if ('IntersectionObserver' in window) {
+    const olho = new IntersectionObserver((entradas) => {
+      entradas.forEach((e) => {
+        if (!e.isIntersecting) return;
+        links.forEach((l) => l.removeAttribute('aria-current'));
+        const l = links.get(e.target.id);
+        if (l) l.setAttribute('aria-current', 'true');
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    $$('[data-capitulo]').forEach((s) => olho.observe(s));
+  }
+
+  // Altura do painel no celular, para o conteúdo não ficar atrás dele.
+  const painel = $('[data-painel]');
+  const medirPainel = () => {
+    const fixoNoRodape = getComputedStyle(painel).left === '0px';
+    raiz.style.setProperty('--rq-painel-h', fixoNoRodape ? painel.offsetHeight + 'px' : '0px');
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(medirPainel).observe(painel);
+  window.addEventListener('resize', medirPainel);
+
+  atualizar();
+  medirPainel();
+})();
+</script>
+<script>
+document.querySelectorAll('.voz button').forEach(b=>b.onclick=()=>{let box=b.closest('.voz'),paused=b.dataset.paused==='1';box.querySelector('h1,h2').textContent=paused?'Ouvindo':'Pausado';box.querySelector('strong').textContent=paused?'Abertura solicitada.':'Controle local pausado.';b.dataset.paused=paused?'0':'1';b.innerHTML=paused?'<svg width="18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5h14v14H5Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg> Parar tudo':'Reiniciar exemplo'})
+</script></body>
+</html>
