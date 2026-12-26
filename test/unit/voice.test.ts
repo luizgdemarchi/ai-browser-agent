@@ -1,9 +1,11 @@
+import { PassThrough } from "node:stream";
+import { EventEmitter } from "node:events";
 import { execFile, execFileSync, type ExecFileOptions } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, it, vi } from "vitest";
 // @ts-expect-error Tray modules ship as CommonJS in Electron.
-import { listen, script } from "../../desktop/voice.cjs";
+import { listen, script, streamVoice } from "../../desktop/voice.cjs";
 // @ts-expect-error Test the actual list passed by the tray.
 import { phrases } from "../../desktop/commands.cjs";
 
@@ -105,3 +107,23 @@ if ($null -ne $engine) {
   });
   expect(result.trim().split(/\s+/)).toEqual(["unclear", "unclear", "1", "unclear"]);
 }, 20000);
+
+it("reuses one recognizer across silence and commands and stops before accepting more", async () => {
+  const controller = new AbortController();
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const child = Object.assign(new EventEmitter(), { stdin, stdout, kill: vi.fn() });
+  const launch = vi.fn(() => child);
+  const onReady = vi.fn();
+  const onCommand = vi.fn((phrase: string) => {
+    if (phrase === "Parar tudo") controller.abort();
+  });
+  const session = streamVoice({ signal: controller.signal, phrases, onReady, onCommand }, { ...windows, launch });
+  stdout.write("ready\r\nidle\r\nready\r\n1\r\nready\r\n0\r\n2\r\n");
+  await session;
+  expect(launch).toHaveBeenCalledOnce();
+  expect(onReady).toHaveBeenCalledTimes(3);
+  expect(onCommand.mock.calls).toEqual([["Diagnóstico"], ["Parar tudo"]]);
+  expect(stdin.read().toString()).toBe("next\nnext\n");
+  expect(child.kill).toHaveBeenCalled();
+});

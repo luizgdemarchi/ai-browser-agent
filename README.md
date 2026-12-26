@@ -18,6 +18,14 @@ Funciona com Texugueiro, Claude Code, Codex e outros clientes MCP, no Windows, m
 
 No pacote comunitário para Windows, o modo **Livre** libera o cliente pareado até uma pausa e volta a liberá-lo ao abrir o aplicativo. No macOS e no Linux, autorize na bandeja por dez minutos.
 
+## Voz ao vivo no Windows
+
+Na bandeja, selecione **Voz ao vivo · comandos locais** e espere aparecer **Ouvindo**. Diga “Que horas são” e depois “Estado do acesso”. O painel mostra a última resposta e volta a ouvir automaticamente. É preciso ter microfone e reconhecimento de fala local em português do Brasil no Windows.
+
+Com o modo **Livre** e o controle local autorizado, “Abrir calculadora”, “Abrir bloco de notas” e “Abrir explorador de arquivos” abrem o aplicativo sem confirmação adicional. Outras pessoas próximas também podem acionar esses comandos.
+
+Feche o painel ou diga **Encerrar voz** para desligar o microfone. **Parar tudo** também pausa o acesso dos clientes. A sessão usa apenas as frases do painel. O Pata não grava o áudio em arquivo nem envia a fala para o agente de IA.
+
 ## Primeiro teste no Linux
 
 1. Salve o AppImage da sua arquitetura em uma pasta permanente, dê permissão de execução e abra-o na sessão gráfica. Para controle de janelas, prefira X11.

@@ -4,7 +4,7 @@ const { redact } = require("./privacy.cjs");
 const { createFeedback } = require("./feedback.cjs");
 const { diagnose } = require("./diagnostics.cjs");
 const { masks, readPreferences, savePreferences } = require("./tray-preferences.cjs");
-const { phrases, runCommand } = require("./commands.cjs");
+const { phrases, runCommand, livePhrases, runLiveCommand } = require("./commands.cjs");
 
 const names = { free: "Livre", protected: "Protegido", assistant: "Assistente" };
 const descriptions = {
@@ -17,13 +17,14 @@ const info = label => ({ label, enabled: false });
 
 function createControls({ root, resources, electron, changed, autoLocal }, {
   platform = process.platform, feedback = createFeedback(electron),
+  openPanel = require("./live-panel.cjs").openPanel, streamVoice = require("./voice.cjs").streamVoice,
   listen = require("./voice.cjs").listen, startActivity = require("./activity.cjs").startActivity,
 } = {}) {
   const { dialog, nativeImage } = electron;
   const windows = platform === "win32";
   let prefs = readPreferences(root);
   let control, registered, watcher, listening, generation = 0;
-  let activityStatus;
+  let activityStatus, live;
   const activityPrefix = "Pausa automática e Esc duplo · ";
   const modeName = () => names[prefs.mode] ?? "Bloqueado";
   const continuous = () => autoLocal && prefs.mode === "free";
@@ -46,6 +47,7 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     (blocked() ? "\n" + blocked() : "");
   const stop = () => control.stop();
   function cancelVoice() {
+    live = undefined;
     listening?.abort();
     listening = undefined;
   }
@@ -129,12 +131,15 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
       return confirm("Remover a última máscara?", "No modo Livre, o cliente poderá receber imagens e textos integrais.", patch);
     save(patch);
   }
-  async function execute(phrase) {
-    const before = generation;
-    const detail = await runCommand(phrase, { stop, diagnose: report, mode, dialog,
+  function commandHooks(before) {
+    return { stop, diagnose: report, mode, dialog,
       allowed: () => generation === before && control.allowed("local/desktop"),
       status: () => modeName() + " · " + status() + "\nControle local · " + (control.allowed("local/desktop") ? "liberado" : "pausado"),
-    });
+    };
+  }
+  async function execute(phrase) {
+    const before = generation;
+    const detail = await runCommand(phrase, commandHooks(before));
     if (generation === before || phrase === "Parar tudo")
       await dialog.showMessageBox({ title: "pata-desktop", message: phrase, detail });
   }
@@ -154,12 +159,54 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     if (!attempt.signal.aborted && phrases.includes(phrase)) await execute(phrase);
   }
 
+  async function toggleLive() {
+    if (live) { cancelVoice(); changed(); return; }
+    if (!windows || listening) return;
+    const session = live = listening = new AbortController();
+    const { signal } = session;
+    const cancel = () => {
+      if (session === live) { cancelVoice(); changed(); }
+    };
+    changed();
+    try {
+      const panel = await openPanel(electron, livePhrases, cancel);
+      if (signal.aborted) return panel.close();
+      signal.addEventListener("abort", panel.close, { once: true });
+      let question = "Como posso ajudar?";
+      let answer = "Diga um comando da lista abaixo.";
+      await streamVoice({ signal, phrases: livePhrases,
+        onReady() {
+          if (!signal.aborted) panel.update("●  Ouvindo", question, answer);
+        },
+        async onCommand(phrase) {
+          if (signal.aborted) return;
+          if (phrase === "Encerrar voz") return cancel();
+          if (!livePhrases.includes(phrase)) {
+            question = "Não entendi";
+            answer = "Repita um dos comandos abaixo.";
+            return;
+          }
+          panel.update("Executando…", phrase, "Aguarde um instante.");
+          question = phrase;
+          answer = await runLiveCommand(phrase, commandHooks(generation));
+        },
+      });
+    } catch (error) {
+      if (!signal.aborted) {
+        cancel();
+        dialog.showErrorBox("Voz ao vivo", error.message);
+      }
+    } finally { cancel(); }
+  }
+
   function items() {
     const configured = !!prefs.mode;
     const toggle = (key, label, enabled = configured) => ({
       label, enabled, type: "checkbox", checked: prefs[key], click: () => save({ [key]: !prefs[key] }),
     });
     return [
+      ...(windows ? [{ label: live ? "Encerrar voz ao vivo" : "Voz ao vivo · comandos locais",
+        enabled: !listening || !!live, click: toggleLive }] : []),
       { label: "Modo · " + modeName(), submenu: [
         ...(!configured ? [{ label: "Bloqueado", type: "radio", checked: true, enabled: false }] : []),
         ...Object.entries(names).map(([id, label]) => ({
@@ -192,8 +239,8 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
       { label: "Comandos locais", submenu: phrases.map(phrase => ({ label: phrase,
         enabled: phrase !== "Abrir calculadora" || (mode() === "free" && control.allowed("local/desktop")),
         click: () => execute(phrase) })) },
-      { label: !windows ? "Voz local · só Windows" : listening ? "Ouvindo… · Cancelar escuta" : "Ouvir um comando · microfone local",
-        enabled: windows, click: voice },
+      { label: !windows ? "Voz local · só Windows" : listening && !live ? "Ouvindo… · Cancelar escuta" : "Ouvir um comando · microfone local",
+        enabled: windows && !live, click: voice },
       { label: "Diagnóstico local", click: () => execute("Diagnóstico") },
     ];
   }

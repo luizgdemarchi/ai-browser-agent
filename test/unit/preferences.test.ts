@@ -261,3 +261,29 @@ it.each(["free", "protected", "assistant", "stop during startup"])("limits autom
     expect(control.allowed("local/desktop")).toBe(false);
   } finally { control.close(); }
 });
+
+it("shows successive live answers without dialogs and discards commands after closing", async () => {
+  const panel = { update: vi.fn(), close: vi.fn() };
+  const openPanel = vi.fn(async () => panel);
+  const streamVoice = vi.fn(async ({ onReady, onCommand, signal }) => {
+    onReady();
+    await onCommand("Estado do acesso");
+    onReady();
+    expect(panel.update).toHaveBeenLastCalledWith(expect.stringContaining("Ouvindo"), "Estado do acesso", expect.stringContaining("pausado"));
+    await onCommand(null);
+    onReady();
+    expect(panel.update).toHaveBeenLastCalledWith(expect.any(String), "Não entendi", expect.any(String));
+    await onCommand("Encerrar voz");
+    expect(signal.aborted).toBe(true);
+    await onCommand("Parar tudo");
+  });
+  const { item, dialog, control, options } = tray({ openPanel, streamVoice });
+  expect(streamVoice).not.toHaveBeenCalled();
+  await item("Voz ao vivo").click();
+  expect(panel.close).toHaveBeenCalledOnce();
+  expect(streamVoice).toHaveBeenCalledOnce();
+  expect(control.stop).not.toHaveBeenCalled();
+  expect(dialog.showMessageBox).not.toHaveBeenCalled();
+  expect(dialog.showErrorBox).not.toHaveBeenCalled();
+  expect(options.listening()).toBe(false);
+});

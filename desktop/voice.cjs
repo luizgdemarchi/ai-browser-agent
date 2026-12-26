@@ -98,3 +98,68 @@ async function listen({ signal, phrases }, {
 }
 
 module.exports = { listen, script };
+
+// Keep the engine warm. Wait for the tray before listening again so a
+// confirmation dialog cannot accumulate a queue of spoken actions.
+const liveScript = script + String.raw`
+$engine = New-VoiceEngine
+if ($null -eq $engine) { [Console]::WriteLine('language'); exit }
+try {
+    $engine.LoadGrammar((New-VoiceGrammar))
+    $engine.BabbleTimeout = [TimeSpan]::FromSeconds(4)
+    $engine.SetInputToDefaultAudioDevice()
+    do {
+        [Console]::WriteLine('ready')
+        $result = $engine.Recognize([TimeSpan]::FromSeconds(6))
+        if ($null -eq $result) { [Console]::WriteLine('idle') }
+        else { [Console]::WriteLine([string](Get-VoiceChoice $result)) }
+    } while ([Console]::ReadLine() -eq 'next')
+} catch { [Console]::WriteLine('microphone') }
+finally { $engine.Dispose() }
+`;
+
+async function streamVoice({ signal, phrases, onReady, onCommand }, {
+  platform = process.platform, systemRoot = process.env.SystemRoot, launch = require("node:child_process").spawn,
+} = {}) {
+  if (signal.aborted) return;
+  if (listening || platform !== "win32" || !/^[a-z]:\\/i.test(systemRoot)) throw Error(unavailable);
+  const cwd = win32.join(systemRoot, "System32");
+  const child = launch(win32.join(cwd, "WindowsPowerShell", "v1.0", "powershell.exe"),
+    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", liveScript], {
+      cwd, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
+      env: { ...process.env, PATA_VOICE_PHRASES: JSON.stringify(phrases) },
+    });
+  listening = true;
+  const lines = require("node:readline").createInterface({ input: child.stdout, crlfDelay: Infinity });
+  const close = () => { lines.close(); child.kill(); };
+  child.on("error", close);
+  child.stdin.on("error", close);
+  signal.addEventListener("abort", close, { once: true });
+  let timer;
+  const watch = () => { clearTimeout(timer); timer = setTimeout(close, 15000); };
+  try {
+    watch();
+    for await (const line of lines) {
+      if (signal.aborted) return;
+      clearTimeout(timer);
+      if (line === "ready") { onReady(); watch(); continue; }
+      if (line === "language") throw Error("O Windows não tem um reconhecedor de voz local em português do Brasil (pt-BR).");
+      if (line === "microphone") throw Error("Microfone indisponível. Verifique o dispositivo e a permissão no Windows.");
+      if (line === "unclear") await onCommand(null);
+      else if (line !== "idle") {
+        if (!/^(0|[1-9]\d?)$/.test(line) || Number(line) >= phrases.length) throw Error(unavailable);
+        await onCommand(phrases[Number(line)]);
+      }
+      if (signal.aborted) return;
+      child.stdin.write("next\n");
+      watch();
+    }
+    if (!signal.aborted) throw Error(unavailable);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", close);
+    close();
+    listening = false;
+  }
+}
+module.exports.streamVoice = streamVoice;

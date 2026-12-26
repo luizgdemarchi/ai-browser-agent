@@ -34,6 +34,24 @@ function calculator(platform, systemRoot, exists) {
   }
 }
 
+const liveApps = new Map([
+  ["Abrir calculadora", ["System32", "calc.exe"]],
+  ["Abrir bloco de notas", ["System32", "notepad.exe"]],
+  ["Abrir explorador de arquivos", ["explorer.exe"]],
+]);
+const livePhrases = Object.freeze([...new Set([...phrases, ...liveApps.keys(), "Encerrar voz"])]);
+
+async function runLiveCommand(phrase, hooks, {
+  platform = process.platform, systemRoot = process.env.SystemRoot, launch = spawn,
+} = {}) {
+  if (!liveApps.has(phrase)) return runCommand(phrase, hooks);
+  if (platform !== "win32" || !/^[a-z]:\\Windows$/i.test(systemRoot)) return "Aplicativo indisponível.";
+  if (hooks.mode() !== "free" || !hooks.allowed()) return "Ative o modo Livre e autorize o controle local para abrir aplicativos.";
+  try {
+    return await launchApp([win32.join(systemRoot, ...liveApps.get(phrase)), []], launch, "Abertura solicitada.");
+  } catch { return "Não foi possível abrir o aplicativo."; }
+}
+
 async function openCalculator(hooks, {
   platform = process.platform, systemRoot = process.env.SystemRoot, exists = existsSync, launch = spawn,
 } = {}) {
@@ -48,11 +66,15 @@ async function openCalculator(hooks, {
   });
   if (response !== 1) return "Abertura cancelada.";
   if (!permitted()) return blocked;
+  return launchApp(target, launch, "Abertura da calculadora solicitada.");
+}
+
+function launchApp(target, launch, message) {
   // A calculator may outlive the tray. Wait only for the launch attempt.
   return new Promise((resolve, reject) => {
     const child = launch(...target, { shell: false, stdio: "ignore" });
     child.once("error", reject);
-    child.once("spawn", () => resolve("Abertura da calculadora solicitada."));
+    child.once("spawn", () => resolve(message));
     child.unref();
   });
 }
@@ -68,4 +90,4 @@ async function runCommand(phrase, hooks, runtime) {
   return "Não foi possível executar o comando local.";
 }
 
-module.exports = { phrases, runCommand };
+module.exports = { phrases, runCommand, livePhrases, runLiveCommand };
