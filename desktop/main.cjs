@@ -63,12 +63,19 @@ function clientItems() {
     },
   })) };
 }
+function trayIcon(active) {
+  const name = active ? "liberado" : "pausado";
+  const template = process.platform === "darwin";
+  const icon = nativeImage.createFromPath(join(resources, "icons", name + (template ? "Template.png" : ".png")));
+  if (template) icon.setTemplateImage(true);
+  return icon;
+}
 function menu() {
   if (!tray || tray.isDestroyed() || !control) return;
   const active = Object.keys(labels).some(control.allowed);
   const status = options.status();
   tray.setToolTip("pata-desktop · " + options.modeName() + " · " + status + (options.listening() ? " · Ouvindo…" : ""));
-  tray.setImage(nativeImage.createFromPath(join(resources, "icons", active ? "icon-active-32.png" : "icon-32.png")).resize({ width: 20, height: 20 }));
+  tray.setImage(trayIcon(active));
   const items = Object.entries(labels).map(([key, label]) => ({
     label: key !== "local/desktop" ? label : options.continuous() ? label + " · até pausar" :
       options.hooks.mode() === "assistant" ? "Observar tela local · 10 minutos" : label,
@@ -176,7 +183,7 @@ async function start() {
   app.dock?.hide();
   const driver = join(resources, "driver", fs.readFileSync(join(resources, "driver", "entry.txt"), "utf8").trim());
   fs.accessSync(driver);
-  tray = new Tray(join(resources, "icons", "icon-32.png"));
+  tray = new Tray(trayIcon(false));
   options = createControls({ root, resources, electron, changed: menu, autoLocal });
   const displays = createDisplays(electron);
   control = broker({ root, autoLocal, changed: menu, hooks: options.hooks, connect: () =>

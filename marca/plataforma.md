@@ -17,10 +17,10 @@ As três propostas iniciais foram rejeitadas. O motivo específico permanece em 
 
 ## Ícones da versão com voz
 
-O app Electron exibe a bandeja em 20 px. A sessão pode estar pausada ou liberada. O painel também distingue escuta de execução. O conjunto inclui app, instaladores, plugin, bandeja e voz (inferência). A marca atual usa janela e ponteiro dourado. Os originais permanecem intactos.
+O app Electron exibe a bandeja em 20 px. A sessão pode estar pausada ou liberada. O painel também distingue escuta de execução. O conjunto inclui app, instaladores, plugin, bandeja e voz. A marca anterior usava janela e ponteiro dourado. Os originais estão em `marca/originais`.
 
-## Em aberto
-[FALTA: aprovação da prancha — responsável pelo Pata]
+## Aprovação
+Prancha Toca aprovada em 26/12/2026.
 
 ## Voz e mensagens
 “Acesso liberado”, “Pausado”, “Ouvindo” e “Parar tudo” comunicam estados e ação em palavras curtas. Um ponto recortado indica acesso liberado mesmo em uma cor.

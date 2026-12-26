@@ -182,11 +182,17 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     };
     changed();
     try {
-      const panel = await openPanel(electron, useAgent ? [] : livePhrases, cancel);
+      const access = () => {
+        if (!control.allowed("local/desktop")) return "Controle local pausado.";
+        if (mode() === "assistant") return "Acesso local somente para observar a tela.";
+        if (mode() === "protected") return "Controle local com confirmação por ação.";
+        return "Tela, mouse e teclado liberados." + (useAgent ? "" : " Aplicativos abrem sem confirmação.");
+      };
+      const panel = await openPanel(electron, useAgent ? [] : livePhrases, cancel, stop, resources, access);
       if (signal.aborted) return panel.close();
       signal.addEventListener("abort", panel.close, { once: true });
       let question = "Como posso ajudar?";
-      let answer = "Diga um comando da lista abaixo.";
+      let answer = "Diga um comando de voz.";
       if (useAgent) {
         await new Promise(connected => {
           const timer = setTimeout(cancel, 120000);
@@ -203,7 +209,7 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
       await streamVoice({ signal, phrases: livePhrases, dictation: useAgent,
         onSilent() { speak = false; changed(); answer += "\nVoz do Windows indisponível."; },
         onReady() {
-          if (!signal.aborted) panel.update("●  Ouvindo", question, answer);
+          if (!signal.aborted) panel.update("Ouvindo", question, answer);
         },
         async onCommand(phrase) {
           if (signal.aborted) return;
@@ -221,7 +227,7 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
           }
           if (!livePhrases.includes(phrase)) {
             question = "Não entendi";
-            answer = useAgent ? "Pode repetir o pedido?" : "Repita um dos comandos abaixo.";
+            answer = useAgent ? "Pode repetir o pedido?" : "Repita um comando de voz.";
             return;
           }
           panel.update("Executando…", phrase, "Aguarde um instante.");

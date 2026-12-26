@@ -34,6 +34,8 @@
       "Abra example.com no navegador e me diga o que aparece.",
       "Liste as janelas abertas."
     ],
-    "brandColor": "#1E2225"
+    "brandColor": "#FF572D",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
   }
 }

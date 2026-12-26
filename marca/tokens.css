@@ -1,0 +1,29 @@
+:root {
+  --cor-fundo: #FFF8F0; --cor-superficie-1: #F2EAE1; --cor-superficie-2: #E7DBD0;
+  --cor-texto: #171614; --cor-texto-suave: #504640; --cor-borda: #80746B;
+  --cor-acao: #A62D09; --cor-acao-texto: #FFF8F0;
+  --cor-marca: #A62D09; --cor-marca-suave: #FFDCCF;
+  --cor-foco: #1F4FBF; --cor-sucesso: #1E6B3A; --cor-erro: #B3261E; --cor-aviso: #86550A;
+  --sombra-1: 0 1px 2px rgb(28 36 32 / 0.12); --sombra-2: 0 4px 12px rgb(28 36 32 / 0.14); --sombra-3: 0 12px 32px rgb(28 36 32 / 0.18);
+  --laranja:#FF572D;--tinta:#171614;--papel:#FFF8F0;--tipo-familia-titulo: Barlow,system-ui, 'Segoe UI', Roboto, sans-serif;
+  --tipo-familia-texto: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --tipo-familia-dado: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  --tipo-tamanho-1: 12px; --tipo-tamanho-2: 14px; --tipo-tamanho-3: 16px; --tipo-tamanho-4: 20px;
+  --tipo-tamanho-5: clamp(24px, 4vw, 32px); --tipo-tamanho-6: clamp(32px, 6vw, 48px); --tipo-tamanho-7: clamp(40px, 8vw, 72px);
+  --tipo-peso-normal: 400; --tipo-peso-forte: 600; --tipo-altura-texto: 1.5; --tipo-altura-titulo: 1.15; --tipo-medida: 68ch;
+  --espaco-1: 4px; --espaco-2: 8px; --espaco-3: 12px; --espaco-4: 16px; --espaco-5: 24px;
+  --espaco-6: 32px; --espaco-7: 48px; --espaco-8: 64px; --espaco-9: 96px; --espaco-10: 128px;
+  --layout-largura-max: 1120px; --layout-largura-texto: 68ch; --layout-margem: 16px; --layout-ritmo-secao: 64px;
+  --raio-p: 4px; --raio-m: 8px; --raio-g: 16px; --raio-total: 999px; --borda-fina: 1px;
+  --motion-duracao-curta: 150ms; --motion-duracao-media: 250ms; --motion-duracao-longa: 300ms;
+  --motion-curva-saida: cubic-bezier(0.2, 0.7, 0.2, 1); --motion-curva-entrada-saida: cubic-bezier(0.6, 0, 0.3, 1);
+  --camada-base: 0; --camada-fixa: 10; --camada-menu: 20; --camada-modal: 30; --camada-aviso: 40;
+}
+[data-tema="escuro"] {
+  --cor-fundo: #201E1B; --cor-superficie-1: #2B2926; --cor-superficie-2: #41403A;
+  --cor-texto: #FFF8F0; --cor-texto-suave: #D7CFC7; --cor-borda: #9B938D;
+  --cor-acao: #FF572D; --cor-acao-texto: #171614;
+  --cor-marca: #FF956E; --cor-marca-suave: #503221;
+  --cor-foco: #8DB4FF; --cor-sucesso: #6FCF97; --cor-erro: #FF8A80; --cor-aviso: #F2B84B;
+  --sombra-1: 0 1px 2px rgb(0 0 0 / 0.5); --sombra-2: 0 4px 12px rgb(0 0 0 / 0.5); --sombra-3: 0 12px 32px rgb(0 0 0 / 0.55);
+}

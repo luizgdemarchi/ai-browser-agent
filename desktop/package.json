@@ -31,6 +31,16 @@
       {
         "from": "driver",
         "to": "driver"
+      },
+      {
+        "from": "../marca",
+        "to": "marca",
+        "filter": [
+          "tokens.css",
+          "logo/*.svg",
+          "fontes/BarlowCondensed-Bold.woff2",
+          "fontes/OFL-BarlowCondensed.txt"
+        ]
       }
     ],
     "publish": {
@@ -40,18 +50,21 @@
     },
     "artifactName": "Pata-${version}-${os}-${arch}.${ext}",
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
     },
     "mac": {
       "target": [
         "dmg",
         "zip"
       ],
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns"
     },
     "linux": {
       "target": "AppImage",
-      "category": "Utility"
+      "category": "Utility",
+      "icon": "build/linux"
     }
   }
 }
