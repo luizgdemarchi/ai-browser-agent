@@ -14,3 +14,16 @@ A pata pousa e levanta. Mostrar estado com forma e palavras, sem depender de cor
 
 ## Rodada 2
 As três propostas iniciais foram rejeitadas. O motivo específico permanece em aberto. Nesta rodada, evitar cartões que só trocam o tom de uma faixa e de um botão. Comparar silhuetas na bandeja, desenho das letras e estados reais de uso. Explorar o texugo, o gesto do cursor e um companheiro de mesa em pixels. Os símbolos são estudos.
+
+## Ícones da versão com voz
+
+O app Electron exibe a bandeja em 20 px. A sessão pode estar pausada ou liberada. O painel também distingue escuta de execução. O conjunto inclui app, instaladores, plugin, bandeja e voz (inferência). A marca atual usa janela e ponteiro dourado. Os originais permanecem intactos.
+
+## Em aberto
+[FALTA: escolha de símbolo e aprovação da prancha — responsável pelo Pata]
+
+## Voz e mensagens
+“Acesso liberado”, “Pausado”, “Ouvindo” e “Parar tudo” comunicam estados e ação em palavras curtas. Um ponto recortado indica acesso liberado mesmo em uma cor.
+
+## Ecossistema e referências
+A bandeja e o painel são superfícies de operação. Comparar pesos e contornos em tamanho real seguindo [ícones de aplicativo para Windows](https://learn.microsoft.com/en-us/windows/apps/design/style/iconography/app-icon-design) e preparar versões monocromáticas para a [bandeja do Electron](https://www.electronjs.org/docs/latest/api/tray). Para o instalador, conferir também a [configuração de ícones do electron-builder](https://www.electron.build/icons.html).
