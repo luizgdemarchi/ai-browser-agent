@@ -20,6 +20,12 @@ function tool(name, title, description, properties = {}, required = [], annotati
 const observes = { readOnlyHint: true, openWorldHint: false };
 
 const tools = [
+  tool("voice_turn", "Conversar por voz",
+    "Somente a pedido da pessoa no modo Conversa com IA. Use o código que ela informou no chat. " +
+    "Aguarde até 25 s pela transcrição. Execute pedidos claros só com ferramentas do Pata, confirme ações sensíveis no chat. " +
+    "Chame novamente com code, turn e reply para exibir a resposta e ouvir o próximo pedido. Pare ao encerrar ou falhar.",
+    { code: string("Código de seis dígitos informado pela pessoa.", 6, { minLength: 6 }),
+      turn: integer("Número do pedido recebido.", 1), reply: string("Resposta curta para o painel.", 1500) }, ["code"]),
   tool("list_windows", "Listar janelas",
     "Lista as janelas abertas de todos os aplicativos, da frente para trás, com o número usado em screenshot e " +
     "focus_window. Inclui navegadores e janelas minimizadas.",
@@ -137,6 +143,7 @@ const pair = (args, a, b) => (args[a] === undefined) === (args[b] === undefined)
 // Rules that JSON Schema can only express with combinators, which several
 // clients reject in tool definitions.
 function combination(name, args) {
+  if (name === "voice_turn" && (!pair(args, "turn", "reply") || !/^\d{6}$/.test(args.code))) return "use código numérico e envie turn e reply juntos";
   if (!pair(args, "x", "y")) return "informe x e y juntos";
   if (args.element !== undefined && args.x !== undefined) return "informe element ou x,y, não os dois";
   if (name === "click" && args.element === undefined && args.x === undefined) return "informe element ou x,y";

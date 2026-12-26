@@ -287,3 +287,30 @@ it("shows successive live answers without dialogs and discards commands after cl
   expect(dialog.showErrorBox).not.toHaveBeenCalled();
   expect(options.listening()).toBe(false);
 });
+
+it("waits for the agent before opening the mic and displays the reply before listening again", async () => {
+  const panel = { update: vi.fn(), close: vi.fn() };
+  const streamVoice = vi.fn(async ({ onReady, onCommand }) => {
+    onReady();
+    await onCommand("Quanto é seis vezes sete?");
+    onReady();
+    await onCommand("Encerrar voz.");
+  });
+  const { item, hooks, control, dialog } = tray({ openPanel: async () => panel, streamVoice });
+  control.allowed = () => true;
+  const session = item("Conversa com IA").click();
+  await Promise.resolve();
+  expect(streamVoice).not.toHaveBeenCalled();
+  const code = panel.update.mock.calls[0][2].match(/\d{6}/)[0];
+  const owner = {};
+  const request = new AbortController();
+  const turn = await hooks.voiceTurn({ code }, owner, request.signal);
+  expect(JSON.parse(turn.notes[0])).toEqual({ turn: 1, transcript: "Quanto é seis vezes sete?" });
+  const next = hooks.voiceTurn({ code, turn: 1, reply: "42" }, owner, request.signal);
+  await session;
+  expect((await next).error).toBe("VOICE_OFF");
+  expect(panel.update).toHaveBeenCalledWith("Resposta", "Quanto é seis vezes sete?", "42", true);
+  expect(control.stop).toHaveBeenCalledWith("local/desktop");
+  expect(panel.close).toHaveBeenCalledOnce();
+  expect(dialog.showErrorBox).not.toHaveBeenCalled();
+});

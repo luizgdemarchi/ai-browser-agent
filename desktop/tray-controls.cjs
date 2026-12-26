@@ -24,7 +24,8 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
   const windows = platform === "win32";
   let prefs = readPreferences(root);
   let control, registered, watcher, listening, generation = 0;
-  let activityStatus, live;
+  let activityStatus, live, chat, speak = false;
+  const canChat = () => windows && mode() === "free" && control.allowed("local/desktop");
   const activityPrefix = "Pausa automática e Esc duplo · ";
   const modeName = () => names[prefs.mode] ?? "Bloqueado";
   const continuous = () => autoLocal && prefs.mode === "free";
@@ -47,12 +48,17 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     (blocked() ? "\n" + blocked() : "");
   const stop = () => control.stop();
   function cancelVoice() {
-    live = undefined;
+    live = chat = undefined;
     listening?.abort();
     listening = undefined;
   }
   const hooks = {
     mode,
+    voiceTurn(args, identity, request) {
+      return chat?.exchange(args, identity, request) ??
+        { error: "VOICE_OFF", notes: ["Conversa desligada. Pare de chamar voice_turn."] };
+    },
+    disconnected(identity) { chat?.disconnect(identity); },
     stopped() {
       generation++;
       cancelVoice();
@@ -159,31 +165,63 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     if (!attempt.signal.aborted && phrases.includes(phrase)) await execute(phrase);
   }
 
-  async function toggleLive() {
-    if (live) { cancelVoice(); changed(); return; }
+  function endLive() {
+    const pause = !!chat;
+    cancelVoice();
+    if (pause) control.stop("local/desktop");
+    changed();
+  }
+  async function toggleLive(useAgent = false) {
+    if (live) return endLive();
+    if (useAgent && !canChat()) return;
     if (!windows || listening) return;
     const session = live = listening = new AbortController();
     const { signal } = session;
     const cancel = () => {
-      if (session === live) { cancelVoice(); changed(); }
+      if (session === live) endLive();
     };
     changed();
     try {
-      const panel = await openPanel(electron, livePhrases, cancel);
+      const panel = await openPanel(electron, useAgent ? [] : livePhrases, cancel);
       if (signal.aborted) return panel.close();
       signal.addEventListener("abort", panel.close, { once: true });
       let question = "Como posso ajudar?";
       let answer = "Diga um comando da lista abaixo.";
-      await streamVoice({ signal, phrases: livePhrases,
+      if (useAgent) {
+        await new Promise(connected => {
+          const timer = setTimeout(cancel, 120000);
+          const ready = () => { clearTimeout(timer); connected(); };
+          chat = require("./voice-chat.cjs").createChat({ signal, cancel, connected: ready, allowed: canChat });
+          signal.addEventListener("abort", ready, { once: true });
+          panel.update("Aguardando agente", "Envie esta frase no chat do agente",
+            "Inicie a conversa por voz do Pata com o código " + chat.code + " usando voice_turn.");
+        });
+        if (signal.aborted) return;
+        question = "Agente conectado";
+        answer = "Diga o que você quer fazer.";
+      }
+      await streamVoice({ signal, phrases: livePhrases, dictation: useAgent,
+        onSilent() { speak = false; changed(); answer += "\nVoz do Windows indisponível."; },
         onReady() {
           if (!signal.aborted) panel.update("●  Ouvindo", question, answer);
         },
         async onCommand(phrase) {
           if (signal.aborted) return;
-          if (phrase === "Encerrar voz") return cancel();
+          const command = phrase?.toLowerCase().replace(/[.?!]+$/, "");
+          if (command === "encerrar voz") return cancel();
+          if (command === "parar tudo") return stop();
+          if (useAgent && phrase) {
+            question = phrase;
+            panel.update("Agente trabalhando…", question, "Aguardando resposta. Para interromper, feche o painel.");
+            answer = await chat.ask(phrase);
+            if (signal.aborted) return;
+            panel.update("Resposta", question, answer, true);
+            if (speak) return answer;
+            return;
+          }
           if (!livePhrases.includes(phrase)) {
             question = "Não entendi";
-            answer = "Repita um dos comandos abaixo.";
+            answer = useAgent ? "Pode repetir o pedido?" : "Repita um dos comandos abaixo.";
             return;
           }
           panel.update("Executando…", phrase, "Aguarde um instante.");
@@ -206,7 +244,11 @@ function createControls({ root, resources, electron, changed, autoLocal }, {
     });
     return [
       ...(windows ? [{ label: live ? "Encerrar voz ao vivo" : "Voz ao vivo · comandos locais",
-        enabled: !listening || !!live, click: toggleLive }] : []),
+        enabled: !listening || !!live, click: () => toggleLive() },
+        { label: canChat() ? "Conversa com IA · enviar transcrições" : "Conversa com IA · exige Livre e controle local",
+          enabled: canChat() && !listening, click: () => toggleLive(true) },
+        { label: "Ler respostas da IA em voz alta", type: "checkbox", checked: speak,
+          click: () => { speak = !speak; changed(); } }] : []),
       { label: "Modo · " + modeName(), submenu: [
         ...(!configured ? [{ label: "Bloqueado", type: "radio", checked: true, enabled: false }] : []),
         ...Object.entries(names).map(([id, label]) => ({

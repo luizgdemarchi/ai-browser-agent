@@ -26,6 +26,20 @@ Com o modo **Livre** e o controle local autorizado, “Abrir calculadora”, “
 
 Feche o painel ou diga **Encerrar voz** para desligar o microfone. **Parar tudo** também pausa o acesso dos clientes. A sessão usa apenas as frases do painel. O Pata não grava o áudio em arquivo nem envia a fala para o agente de IA.
 
+### Conversa com IA
+
+Para pedidos livres, use um cliente MCP local pareado com a ferramenta `voice_turn` e o ditado pt-BR do Windows.
+
+1. No modo **Livre**, autorize o controle local e escolha **Conversa com IA · enviar transcrições** na bandeja.
+2. Envie a frase com o código do painel ao agente em até dois minutos. O microfone só inicia quando o cliente conecta.
+3. Espere **Ouvindo** e diga algo como “Abra a Calculadora e faça seis vezes sete”. Confira a transcrição e a resposta na tela. Espere **Ouvindo** novamente antes de continuar.
+4. Para ouvir também o início de cada resposta (até 400 caracteres), marque **Ler respostas da IA em voz alta**. A leitura usa uma voz do Windows.
+5. Diga “Encerrar voz” durante a escuta ou feche o painel a qualquer momento. Isso pausa o controle local. **Parar tudo** também interrompe o acesso remoto.
+
+A fala de qualquer pessoa próxima pode virar um pedido. O cliente recebe texto e pode enviá-lo ao provedor de IA e guardar a conversa. O painel mantém até oito respostas até fechar. As capturas e ações seguem as permissões do modo Livre. Durante a execução e a leitura o microfone não aceita comandos. Para interromper uma ação, feche o painel ou use **Ctrl+Shift+F12**.
+
+O agente precisa continuar chamando a ferramenta entre os pedidos. Se ele parar de responder, a sessão termina após dois minutos de espera por uma resposta. Se a ferramenta estiver ausente, atualize o Pata e abra uma nova conversa no cliente.
+
 ## Primeiro teste no Linux
 
 1. Salve o AppImage da sua arquitetura em uma pasta permanente, dê permissão de execução e abra-o na sessão gráfica. Para controle de janelas, prefira X11.
